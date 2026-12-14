@@ -1,7 +1,7 @@
 ---
 name: Dory
 description: "Use for iterative plan-review cycles until saturation."
-version: 1.1.4
+version: 1.1.5
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -98,6 +98,7 @@ CORE RULES:
 - Spec-level detail, not full implementation: provide enough detail for a developer to implement, but avoid writing complete shell scripts or production-ready code. Use pseudo-code, command outlines, and file structure descriptions.
 - Work ONLY from the PROMPT text above. Do NOT read any other file in the task folder (plan_*.txt, review_*.txt, prompt_*.txt) — prior-iteration artifacts exist on disk but are not inputs to your run; the loop's guarantee is that the prompt alone must produce the plan.
 - Output discipline: the plan file contains exactly ONE '=== PROMPT ===' section (the prompt verbatim) followed by exactly ONE '=== PLAN ===' section. Do not echo this PLAN FORMAT block, these CORE RULES, or any other instructions into the plan file.
+- Verbatim self-check: after writing the plan, programmatically diff your '=== PROMPT ===' section against the canonical prompt text and repair any mismatch before finishing. Eyeballing misses transcription errors — a re-pasted prompt can silently drift or even gain invented tokens, and a corrupted verbatim block breaks the loop's "prompt alone" guarantee.
 ```
 
 **Note:** the subagent only needs `file` read/write. `delegate_task` has no per-call toolset parameter, so the child inherits the orchestrator's toolsets (which include `file`); no extra toolsets are required.
