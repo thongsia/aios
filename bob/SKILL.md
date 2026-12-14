@@ -1,7 +1,7 @@
 ---
 name: Bob
 description: "Fan-out/fan-in planning: dispatch a prompt to multiple AI coding agents, collect and synthesize a best-of-breed implementation plan."
-version: 1.1.2
+version: 1.2.0
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -75,8 +75,8 @@ User prompt
      │             │             │             │
      ▼             ▼             ▼             ▼
 ┌─────────────────────────────────────────────────────┐
-│              normalizer.py (3-pass pipeline)         │
-│  Pass 1: JSON parse → Pass 2: Headings → Pass 3: Raw│
+│     normalizer.py (candidate-parse pipeline)      │
+│  per candidate: JSON → embedded-JSON → headings   │
 └─────────────────────┬───────────────────────────────┘
                       │
                       ▼
@@ -166,7 +166,7 @@ The notification uses `hermes send --to telegram` and is silently skipped on fai
 │   │   ├── hermes_adapter.py    # Hermes CLI wrapper
 │   │   ├── qwen_code_adapter.py # Qwen Code CLI wrapper
 │   │   └── dsh_adapter.py       # DeepSeek Harness wrapper
-│   ├── normalizer.py            # Three-pass output normalizer
+│   ├── normalizer.py            # Candidate-parse output normalizer
 │   ├── scorer.py                # Automated scoring metrics
 │   ├── synthesizer.py           # Two-phase synthesis engine (evaluate → augment)
 │   └── prompt_template.py       # Standardized plan prompt

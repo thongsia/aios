@@ -16,10 +16,16 @@ Converts raw harness output to the canonical JSON schema:
 }
 
 Pipeline:
-  Pre-pass: Events-stream extraction (handles opencode/hermes event JSON)
-  Pass 1: Direct JSON parse (strip markdown fences)
-  Pass 2: Heading-based parse (## Overview, ## Steps, ...)
-  Pass 3: Raw fallback (entire output as overview, status=partial)
+  Pre-pass: Events-stream extraction (opencode/hermes event JSON) —
+            collects candidate plan sources, best first (text events,
+            file writes, tool results, bash heredocs).
+  Parse:   Each candidate — extracted sources first, then the raw
+            output — goes through _try_parse: direct JSON (fence-stripped
+            + repaired), then embedded-JSON object scan (models often emit
+            a prose preamble before the plan JSON, e.g. dsh), then
+            heading-based markdown (## Overview, ## Steps, ...).
+            The first candidate yielding all four non-empty sections wins.
+  Fallback: Raw fallback (entire output as overview, status=partial).
 """
 
 import json
@@ -43,42 +49,110 @@ def normalize(harness_name: str, raw_text: str, exit_code: int, duration: float)
     # is recoverable by later passes.
     raw_text = _strip_diff_syntax(raw_text)
 
-    # Pre-pass: Extract embedded JSON from events-stream format.
-    # Both opencode and hermes chat -q can output lines like:
-    #   {"type":"text","text":"{\"overview\":...}"}
-    # or individual event JSON lines. We look for a text event containing
-    # the plan JSON and extract it.
-    extracted = _extract_from_events_stream(raw_text)
-    if extracted:
-        try:
-            data = json.loads(extracted)
-            if _validate_sections(data):
-                return _build_canonical(harness_name, data, "ok", exit_code, duration)
-        except (json.JSONDecodeError, ValueError):
-            pass
+    # Pre-pass: events-stream outputs (opencode NDJSON, hermes events)
+    # carry the plan inside text events / file writes / tool results.
+    # Those candidates are tried first; the raw output is always the last
+    # candidate (it IS the whole plan for plain-text harnesses).
+    candidates = _extract_from_events_stream(raw_text)
+    candidates.append(raw_text)
 
-    # Pass 1: Direct JSON parse (with repair for common LLM errors)
-    json_text = _strip_markdown_code_fences(raw_text)
-    json_text = _repair_llm_json(json_text)
-    try:
-        data = json.loads(json_text)
-        if _validate_sections(data):
+    for candidate in candidates:
+        data = _try_parse(candidate)
+        if data is not None:
             return _build_canonical(harness_name, data, "ok", exit_code, duration)
-    except (json.JSONDecodeError, ValueError):
-        pass
 
-    # Pass 2: Heading-based parse
-    data = _extract_from_headings(raw_text)
-    if _validate_sections(data):
-        return _build_canonical(harness_name, data, "ok", exit_code, duration)
-
-    # Pass 3: Raw fallback
+    # Fallback: entire output as overview
     return _build_canonical(harness_name, {
         "overview": raw_text[:5000],
         "steps": [],
         "assumptions": [],
         "output_files": [],
     }, "partial", exit_code, duration)
+
+
+# Bounds for the embedded-JSON scan (harness outputs can be large; keep
+# worst-case scan work to a few seconds).
+_JSON_SCAN_MAX_CANDIDATES = 200
+_JSON_SCAN_MAX_CHARS = 2_000_000
+# A plan object must carry at least one section key as a JSON key; this
+# prefilter keeps brace-heavy prose (e.g. {CVE-2025-xxxx} mentions) from
+# exhausting the candidate budget before the real plan object is reached.
+_PLAN_KEY_RE = re.compile(r'"(?:overview|steps|assumptions|output_files)"\s*:')
+
+
+def _iter_json_objects(text: str):
+    """Yield balanced-brace candidate substrings of text, left to right.
+
+    Only candidates that look like plan objects (contain a plan section
+    key) are yielded. Scanning resumes one character past each opening
+    brace (not past each candidate's close), so nested objects inside a
+    failed candidate are still tried. Total scan work is bounded by
+    _JSON_SCAN_MAX_* so large inputs (e.g. full events streams) stay fast.
+    """
+    n = len(text)
+    scanned = 0
+    yielded = 0
+    i = 0
+    while i < n and yielded < _JSON_SCAN_MAX_CANDIDATES \
+            and scanned < _JSON_SCAN_MAX_CHARS:
+        if text[i] != '{':
+            i += 1
+            continue
+        depth = 0
+        j = i
+        while j < n:
+            if text[j] == '{':
+                depth += 1
+            elif text[j] == '}':
+                depth -= 1
+                if depth == 0:
+                    break
+            j += 1
+            scanned += 1
+        if depth == 0 and j < n and _PLAN_KEY_RE.search(text[i:j + 1]):
+            yield text[i:j + 1]
+            yielded += 1
+        i += 1
+
+
+def _try_parse(text: str) -> dict | None:
+    """Parse text into a validated plan dict, strategies in order.
+
+    Strategies:
+      1. Direct JSON parse (markdown fences stripped, common LLM JSON
+         errors repaired)
+      2. Embedded-JSON scan — models often emit a prose preamble before
+         the plan JSON object (e.g. dsh); scan for a balanced object that
+         carries all four plan sections
+      3. Heading-based markdown parse (## Overview, ## Steps, ...)
+
+    Returns the plan dict, or None if no strategy yields all four
+    non-empty sections.
+    """
+    if not text:
+        return None
+
+    json_text = _strip_markdown_code_fences(text)
+    json_text = _repair_llm_json(json_text)
+    try:
+        data = json.loads(json_text)
+        if isinstance(data, dict) and _validate_sections(data):
+            return data
+    except (json.JSONDecodeError, ValueError):
+        pass
+
+    for candidate in _iter_json_objects(json_text):
+        try:
+            data = json.loads(_repair_llm_json(candidate))
+        except (json.JSONDecodeError, ValueError):
+            continue
+        if isinstance(data, dict) and _validate_sections(data):
+            return data
+
+    data = _extract_from_headings(text)
+    if _validate_sections(data):
+        return data
+    return None
 
 
 def _strip_diff_syntax(text: str) -> str:
@@ -120,9 +194,9 @@ def _strip_diff_syntax(text: str) -> str:
     return '\n'.join(result).strip()
 
 
-def _extract_from_events_stream(text: str) -> str | None:
+def _extract_from_events_stream(text: str) -> list[str]:
     """
-    Extract embedded plan JSON from an events-stream output.
+    Extract candidate plan sources from an events-stream output.
 
     Handles multiple event formats:
     - {"type":"text","text":"..."} (direct text)
@@ -131,10 +205,16 @@ def _extract_from_events_stream(text: str) -> str | None:
       (opencode writes plan to a file; we grab that content)
     - {"type":"tool_result",...} with bash output: extracts cat/read output
 
-    Returns the concatenated content, or None if nothing extracted.
+    Returns candidate texts in priority order (may be empty):
+      1. concatenated text events
+      2. file-write content (LAST write — most likely the final plan)
+      3. tool-result output (e.g. cat plan.json)
+      4. bash heredoc content from tool commands (last resort — may be a
+         stray script; the caller validates every candidate, so a
+         non-plan candidate falls through to the next one)
     """
     text_parts = []
-    file_writes = []  # (file_path, content) for last-resort fallback
+    file_writes = []  # (file_path, content) from completed write tool events
     tool_results = []  # bash output (e.g., cat file contents)
     all_events = []  # collect all parsed events for later priority passes
 
@@ -184,46 +264,47 @@ def _extract_from_events_stream(text: str) -> str | None:
                     if output and isinstance(output, str):
                         tool_results.append(output)
 
+    candidates: list[str] = []
+
     # Priority 1: direct text events (most reliable)
     if text_parts:
-        raw_text = ''.join(text_parts)
-        # Strip markdown code fences from extracted text before returning.
-        # Harnesses (e.g., opencode) often wrap their JSON output in
-        # ```json ... ``` fences inside the text event payload.
-        stripped = _strip_markdown_code_fences(raw_text)
-        return stripped
+        # Strip markdown code fences: harnesses (e.g. opencode) often wrap
+        # their JSON output in ```json ... ``` fences inside text payloads.
+        candidates.append(_strip_markdown_code_fences(''.join(text_parts)))
 
-    # Priority 2: tool_use events — opencode may write JSON to a bash
-    # heredoc inside a tool_use event's command input (non-deterministic).
-    tool_uses = [ev for ev in all_events if ev.get('type') == 'tool_use']
-    if tool_uses:
-        for tu in tool_uses:
-            part = tu.get('part', {})
-            state = part.get('state', {})
-            inp = state.get('input', {})
-            cmd = inp.get('command', '')
-            if not cmd:
-                continue
-            # Extract heredoc content: cat << 'HEREDOC' ... HEREDOC
-            for delim in ['JSONEOF', 'EOF', 'HEREDOC', 'JSON']:
-                if delim in cmd:
-                    chunks = cmd.split(delim)
-                    if len(chunks) >= 2:
-                        heredoc = chunks[1].strip()
-                        if heredoc:
-                            return _strip_markdown_code_fences(heredoc)
-
-    # Priority 3: tool result output (e.g., cat plan.json)
-    if tool_results:
-        return _strip_markdown_code_fences('\n'.join(tool_results))
-
-    # Priority 3: file write content (opencode writes plan to file)
+    # Priority 2: file write content (opencode writes the plan to a file).
+    # A completed write tool event is an explicit plan artifact; it ranks
+    # above bash heredocs, which are command text that may be a stray
+    # script (downstream validation discards non-plan candidates either
+    # way, so nothing is lost by demoting the heredoc).
     if file_writes:
-        # Return the LAST file write (most likely the final plan)
         _, last_content = file_writes[-1]
-        return _strip_markdown_code_fences(last_content)
+        candidates.append(_strip_markdown_code_fences(last_content))
 
-    return None
+    # Priority 3: tool result output (e.g. cat plan.json)
+    if tool_results:
+        candidates.append(_strip_markdown_code_fences('\n'.join(tool_results)))
+
+    # Priority 4: bash heredoc inside a tool_use command input
+    # (cat << 'EOF' ... EOF) — non-deterministic, last resort.
+    tool_uses = [ev for ev in all_events if ev.get('type') == 'tool_use']
+    for tu in tool_uses:
+        part = tu.get('part', {})
+        state = part.get('state', {})
+        inp = state.get('input', {})
+        cmd = inp.get('command', '')
+        if not cmd:
+            continue
+        for delim in ['JSONEOF', 'EOF', 'HEREDOC', 'JSON']:
+            if delim in cmd:
+                chunks = cmd.split(delim)
+                if len(chunks) >= 2:
+                    heredoc = chunks[1].strip()
+                    if heredoc:
+                        candidates.append(
+                            _strip_markdown_code_fences(heredoc))
+
+    return candidates
 
 
 def _strip_markdown_code_fences(text: str) -> str:
