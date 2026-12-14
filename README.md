@@ -12,17 +12,17 @@ the agent picks them up.
 
 | Skill | Version | What it does |
 |---|---|---|
-| [`Kakis`](kakis/) | 0.7.6 | The orchestrator: User (goals) → Igor → Dory (prompt) → Bob (plan) → Execute, with three Telegram decision gates. User supplies a goal, Kakis does the rest. [diagram](kakis/kakis.png) |
+| [`Kakis`](kakis/) | 0.7.9 | The orchestrator: User (goals) → Igor → Dory (prompt) → Bob (plan) → Execute, with three Telegram decision gates. User supplies a goal, Kakis does the rest. [diagram](kakis/kakis.png) |
 | [`Igor`](igor/) | 1.0.4 | Feasibility research assistant: a single research subagent produces a GO / RISKY / NO-GO verdict. Particular emphasis on data availability and skills recall (WIP). |
-| [`Dory`](dory/) | 1.1.4 | Iterative plan-review loop (subplanner ↔ subreviewer) until theoretical (ideation) saturation is reached. Outputs a final prompt as high-level specs. [diagram](dory/dory.png) |
+| [`Dory`](dory/) | 1.1.5 | Iterative plan-review loop (subplanner ↔ subreviewer) until theoretical (ideation) saturation is reached. Outputs a final prompt as high-level specs. [diagram](dory/dory.png) |
 | [`Bob`](bob/) | 1.1.2 | Fan-out/fan-in: dispatch a prompt (specs) to multiple AI agents to produce individual plans, evaluates them, then synthesize a best-of-breed plan. Not simply merge, but pick the best and augment with the rest. [diagram](bob/bob.png) |
 
 ### Supporting skills
 
 | Skill | Version | What it does |
 |---|---|---|
-| [`Billy`](billy/) | 1.3.1 | Study publisher: uploads the most recent completed Kakis run to a new private GitHub repo, following common sense conventions, e.g. common structure, layman lingo, labelled tables and figures etc. |
-| [`kakis_memory`](kakis_memory/) | 1.0.2 | Access protocol for the OpenSearch mirror — how any other agent discovers and queries Kakis history |
+| [`Billy`](billy/) | 1.4.0 | Study publisher: uploads the most recent completed Kakis run to a new private GitHub repo, following common sense conventions, e.g. common structure, layman lingo, labelled tables and figures etc. |
+| [`kakis_memory`](kakis_memory/) | 1.1.0 | Access protocol for the OpenSearch mirror — how any other agent discovers and queries Kakis history and the nightly self-improvement notes |
 | [`prompt-writing`](prompt-writing/) | 1.0.1 | Production-grade prompt writing patterns (Anthropic canonical style), used to write an improved prompt to Dory for her next iteration. |
 | [`aios-repo-maintenance`](aios-repo-maintenance/) | 0.2.5 | Maintains the skillset itself: apply fixes and keep the repo, live install, and published kakis_meta docs in sync. |
 
@@ -63,6 +63,7 @@ can use pipeline history as long-term memory.
 | `kakis_artifacts` | one doc per file (run + `dory/` + `bob/` sub-workspaces); full text ≤ 512 KiB, else head + sha256 + canonical local path |
 | `kakis_calls` | one doc per sub-module invocation: Igor, Dory planner/reviewer iterations, Bob per-harness outcomes, execution batches — the run's full call trace |
 | `kakis_meta` | the self-describing layer: authoritative schema (`name=schema`), copy-pasteable query cookbook (`name=query-cookbook`), index map |
+| `kakis_selfimprovement` | one doc per nightly analysis of recent runs: findings + root causes, fixes applied to the skillset (commit SHAs), pending recommendations — written only by the nightly self-improvement job |
 
 ### How agents discover the schema
 
@@ -103,8 +104,10 @@ artifacts (flagged `reconstructed` in `notes`).
 
 ### Write policy
 
-Only `kakis_export.py` writes the data indices. All other agents are
-read-only (there is no auth on the cluster; the convention is the guardrail).
+Only `kakis_export.py` writes the data indices. The nightly self-improvement
+job writes `kakis_selfimprovement` (its notes on recent runs + fixes applied).
+All other agents are read-only (there is no auth on the cluster; the
+convention is the guardrail).
 
 ## Repository layout
 
