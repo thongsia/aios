@@ -12,7 +12,7 @@ the agent picks them up.
 
 | Skill | Version | What it does |
 |---|---|---|
-| [`Kakis`](kakis/) | 0.7.9 | The orchestrator: User (goals) → Igor → Dory (prompt) → Bob (plan) → Execute, with three Telegram decision gates. User supplies a goal, Kakis does the rest. [diagram](kakis/kakis.png) |
+| [`Kakis`](kakis/) | 0.8.0 | The orchestrator: User (goals) → Igor → Dory (prompt) → Bob (plan) → Execute, with three Telegram decision gates. User supplies a goal, Kakis does the rest. [diagram](kakis/kakis.png) |
 | [`Igor`](igor/) | 1.0.4 | Feasibility research assistant: a single research subagent produces a GO / RISKY / NO-GO verdict. Particular emphasis on data availability and skills recall (WIP). |
 | [`Dory`](dory/) | 1.1.5 | Iterative plan-review loop (subplanner ↔ subreviewer) until theoretical (ideation) saturation is reached. Outputs a final prompt as high-level specs. [diagram](dory/dory.png) |
 | [`Bob`](bob/) | 1.2.0 | Fan-out/fan-in: dispatch a prompt (specs) to multiple AI agents to produce individual plans, evaluates them, then synthesize a best-of-breed plan. Not simply merge, but pick the best and augment with the rest. [diagram](bob/bob.png) |
@@ -22,7 +22,7 @@ the agent picks them up.
 | Skill | Version | What it does |
 |---|---|---|
 | [`Billy`](billy/) | 1.4.0 | Study publisher: uploads the most recent completed Kakis run to a new private GitHub repo, following common sense conventions, e.g. common structure, layman lingo, labelled tables and figures etc. |
-| [`kakis_memory`](kakis_memory/) | 1.1.1 | Access protocol for the OpenSearch mirror — how any other agent discovers and queries Kakis history and the nightly self-improvement notes |
+| [`kakis_memory`](kakis_memory/) | 1.1.2 | Access protocol for the OpenSearch mirror — how any other agent discovers and queries Kakis history and the nightly self-improvement notes |
 | [`prompt-writing`](prompt-writing/) | 1.0.1 | Production-grade prompt writing patterns (Anthropic canonical style), used to write an improved prompt to Dory for her next iteration. |
 | [`aios-repo-maintenance`](aios-repo-maintenance/) | 0.2.6 | Maintains the skillset itself: apply fixes and keep the repo, live install, and published kakis_meta docs in sync. |
 
@@ -78,7 +78,8 @@ disagrees, the meta doc wins.
 | Script | Purpose |
 |---|---|
 | `kakis_indices.py` | Create the four indices + aliases (idempotent) |
-| `kakis_export.py` | Mirror one run (`<run_workspace>`) or all runs (`--all`) into OpenSearch. Deterministic doc ids → re-runs are idempotent upserts. Best-effort: the Kakis pipeline never aborts on export failure |
+| `kakis_export.py` | Mirror one run (`<run_workspace>`) or all runs (`--all`) into OpenSearch. Deterministic doc ids → re-runs are idempotent upserts. Best-effort: the Kakis pipeline never aborts on export failure. Recovers double-encoded `calls.jsonl` lines with a warning |
+| `kakis_call_log.py` | Canonical `calls.jsonl` appender (validates module/status, one single-encoded line per call — the mandated way for the pipeline to record the call trace) |
 | `kakis_publish_meta.py` | (Re)publish schema + query cookbook + index map into `kakis_meta` |
 | `test_kakis_export.py` | Unit tests for the exporter's pure functions (`python3 -m pytest test_kakis_export.py`) |
 | `gate.py` / `gate_poller.py` | Gate messaging (records `gate_timestamp`) and the 1-hour auto-proceed poller |
@@ -98,9 +99,11 @@ A run on a machine that cannot reach the cluster — or has not configured it
 
 Kakis appends one JSON record per delegation (Dory dispatch, Bob harness,
 execution batch) to `<run_workspace>/calls.jsonl` — open record on dispatch,
-closed record (status, timing, summary, outputs) on return. Legacy runs
-without `calls.jsonl` get their calls reconstructed from the on-disk
-artifacts (flagged `reconstructed` in `notes`).
+closed record (status, timing, summary, outputs) on return — via the
+canonical appender `kakis_call_log.py` (hand-rolled shell quoting risks
+double-encoding a line; the exporter recovers those with a warning).
+Legacy runs without `calls.jsonl` get their calls reconstructed from the
+on-disk artifacts (flagged `reconstructed` in `notes`).
 
 ### Write policy
 
