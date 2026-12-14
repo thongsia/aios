@@ -1,7 +1,7 @@
 ---
 name: aios-repo-maintenance
 description: "Maintain the aios skillset repo: fixes, sync, republish."
-version: 0.2.5
+version: 0.2.6
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -18,7 +18,7 @@ Apply fixes to the aios skillset repo (docs, skill files, scripts) and keep all 
 ## Layout (fixed)
 
 - **Repo** (edit here, then push): `~/workspace/refs/aios`, branch `master`.
-- **Install**: `~/.hermes/skills/aios` — a git clone of the repo; the live skills this machine loads.
+- **Install(s)**: every Hermes profile on this host keeps its own live clone of the repo: `~/.hermes/skills/aios` (default profile) plus `~/.hermes/profiles/<profile>/skills/aios` for each profile that carries the aios category. A session loads skills from its OWN profile's dir — re-syncing only the default install leaves profile installs stale or drifting. Enumerate the live installs before editing: `find ~/.hermes -maxdepth 4 -type d -path '*/skills/aios'`.
 - **Published docs**: OpenSearch alias `kakis_meta` (docs `schema/v1`, `query-cookbook/v1`, `index-map/v1`), whose bodies are `kakis/references/schema-v1.json`, `kakis/references/query-cookbook.md`, and the index map. Writer: `kakis/scripts/kakis_publish_meta.py`. Endpoint: env var `AIOS_OPENSEARCH` (or `~/.hermes/.env`), else `--opensearch http://192.168.18.101:9200`.
 
 ## Sync before editing
@@ -35,6 +35,15 @@ When asked whether the skillset is set up to run (env, IPs, harnesses), verify i
 4. **Harnesses actually work**: per-harness one-word live test plus one single-harness `bob_dispatch.py` end-to-end — full copy-paste recipe in `references/harness-verification.md`.
 5. **Three-way sync**: repo + install `git status` clean, `HEAD == origin/master`, README version table matches every frontmatter `version`.
 
+## Adding a mirror index (OpenSearch)
+
+When a new durable index joins the mirror, keep every copy consistent in one pass:
+
+1. **Create**: `PUT /<name>_v1` with the mappings plus `"aliases": {"<name>": {}}` and `number_of_replicas: 0` — the cluster is single-node, so replicas=1 leaves the index yellow forever (every kakis index is rep=0/green). A 400 on create is usually an invalid name (leading `_`/`-`), not a permission signal: the cluster has no auth, so any well-formed PUT succeeds.
+2. **Register in the publisher**: `INDEX_MAP` in `kakis/scripts/kakis_publish_meta.py` — alias line, doc-id convention line, and update the `writer` line when a new writer joins.
+3. **Document**: `kakis_memory/SKILL.md` (alias list, write-policy line naming the writer, short access section) + README (index table + write policy). Bump kakis_memory's version.
+4. **Ship**: commit + push, re-sync every install, run `kakis_publish_meta.py`, verify by reading the live `index-map` body back.
+
 ## Procedure
 
 1. Re-verify every item in the fix list against the CURRENT files and code before editing. A fix list is a set of hypotheses: items go stale between review and application (a file's claimed state may have moved), and a "remove it or implement it" item may already be implemented — the harness auto-registers a `/<name>` slash command from each skill's frontmatter `name` (lowercased) and preloads the skill on invocation, so documented `/name` triggers are real. Where the evidence indicates, generalize the fix to its full scope (a frontmatter-consistency gap applies to every skill in the set, not just the ones named).
@@ -44,7 +53,7 @@ When asked whether the skillset is set up to run (env, IPs, harnesses), verify i
 5. ASCII diagrams with column annotations: never align by eye. Compute the anchor column index in Python, place the annotation segments, assert no two segments overlap in a row, then splice the block in.
 6. Bump the frontmatter `version` of every skill whose content changed, and reconcile the README version table against every skill's frontmatter — check ALL rows, not just the ones you touched; the table drifts.
 7. Commit in logical groups (one skill per commit with its version bump; README per commit; cross-skill contracts together; mechanical normalization last). Commit means commit AND push — push every commit.
-8. Re-sync the install: first `git status --short` in `~/.hermes/skills/aios` — uncommitted drift there may be self-improvement edits that belong in the repo; capture it as a patch, apply to the repo, commit, push. `M` and `??` entries are both drift — sessions routinely create files in the install (reference docs, scripts) that never get committed. Apply the captured patch with `git apply --check` first: a failed check means the remote landed an edit on the same file between the install's base and origin/master — re-apply the intended change by hand on top of the synced version rather than forcing the stale patch, then verify each applied file is byte-identical to the install's working file. Then `git fetch -q && git reset --hard origin/master && git status --short` must be empty.
+8. Re-sync EVERY install found in Layout: in each one, first `git status --short` — uncommitted drift may be self-improvement edits that belong in the repo; capture it as a patch, apply to the repo, commit, push. `M` and `??` entries are both drift — sessions routinely create files in the install (reference docs, scripts) that never get committed. Apply the captured patch with `git apply --check` first: a failed check means the remote landed an edit on the same file between the install's base and origin/master — re-apply the intended change by hand on top of the synced version rather than forcing the stale patch, then verify each applied file is byte-identical to the install's working file. Then `git fetch -q && git reset --hard origin/master && git status --short` must be empty.
 9. If `schema-v1.json` or `query-cookbook.md` changed: run `kakis_publish_meta.py` (with `--opensearch` if the env var is unset), then verify the live bodies by reading them back — `_search` against the `kakis_meta` alias (a direct `_doc/<id>` GET 400s because the doc ids contain slashes), and grep each body for the old wording → expect zero.
 10. Report per item: fixed / no-change-needed with the reason, version bumps, commit SHAs, install clean, live docs verified.
 
