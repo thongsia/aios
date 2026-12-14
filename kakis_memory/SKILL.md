@@ -1,7 +1,7 @@
 ---
 name: kakis_memory
 description: "Use when any agent needs past Kakis pipeline runs or plans."
-version: 1.1.1
+version: 1.1.2
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -79,7 +79,7 @@ curl -s "$OS/kakis_meta/_search" -H 'Content-Type: application/json' \
 1. **Find a run** — full-text over goal: `kakis_runs/_search` with `match` on `goal`; or list recent: sort `updated_at` desc.
 2. **List its artifacts** — `kakis_artifacts/_search` with `term run_id`, sort by path; request `_source: [path, kind, size_bytes, mtime, head]` for cheap previews.
 3. **Fetch content** — add `content` to `_source` for the specific path (final plans live at `final_plan.txt`; feasibility at `feasibility.md` — see the schema doc for the full kind enum).
-4. **Call trace** — `kakis_calls/_search` with `term run_id`, sort `seq` asc. This shows every subplanner/reviewer iteration, every Bob harness outcome, and every execution batch — including failures (`status: failed|timeout`).
+4. **Call trace** — `kakis_calls/_search` with `term run_id`, sort `seq` asc. This shows every subplanner/reviewer iteration, every Bob harness outcome, and every execution batch — including failures and degraded outputs (`status: failed|timeout|partial`; `open` = a call never closed — the run crashed there).
 5. **Cross-run memory** ("what do we know about topic X") — search `kakis_runs.goal`, then pull artifacts for the matching run(s); for deep text search use `multi_match` over `kakis_artifacts.content`/`head`.
 
 Full copy-pasteable recipes: `kakis_meta` doc `query-cookbook` (or `~/.hermes/skills/aios/kakis/references/query-cookbook.md` locally).
@@ -88,6 +88,6 @@ Full copy-pasteable recipes: `kakis_meta` doc `query-cookbook` (or `~/.hermes/sk
 
 - **No auth, no write.** If a query errors with a missing index, you are hitting a versioned index name — re-discover via aliases.
 - **content can be absent** by design (files > 512KiB or binary). Fall back to `head` + `original_path` (local canonical copy; reachable if you run on this host).
-- **Reconstructed calls** (legacy runs) carry `reconstructed` in `notes`; they are filename-inferred, less precise than live `calls.jsonl` records.
+- **Reconstructed calls** (legacy runs, or live records the exporter could not read) carry `reconstructed` in `notes`; they are filename-inferred, less precise than live `calls.jsonl` records.
 - **Legacy timestamps**: pre-2026-10-14 naive timestamps are assumed +08:00 local.
 - **This mirror lags the pipeline by one export** (exports run at each Kakis phase transition + after the final notification). For an in-flight run, the local run workspace under `~/.hermes/kakis-runs/` is fresher.
