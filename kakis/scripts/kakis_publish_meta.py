@@ -49,14 +49,16 @@ INDEX_MAP = {
         "kakis_artifacts": "one doc per file artifact (run + dory/ + bob/ sub-workspaces; full text <= 512KiB)",
         "kakis_calls": "one doc per sub-module invocation (igor, dory iterations, bob harnesses, execution batches)",
         "kakis_meta": "this meta index: schema + query cookbook + index map",
+        "kakis_selfimprovement": "nightly self-improvement log: one doc per nightly analysis of recent runs — findings, applied fixes (commit SHAs), pending recommendations",
     },
     "doc_ids": {
         "kakis_runs": "run_id",
         "kakis_artifacts": "sha256_hex(run_id + '|' + path)",
         "kakis_calls": "run_id + '|call|' + seq + '|' + module",
         "kakis_meta": "<name>/<schema_version> e.g. schema/v1",
+        "kakis_selfimprovement": "nightly-<YYYYMMDD> (+ -<HHMM> for same-day re-runs)",
     },
-    "writer": "only kakis_export.py writes the data indices; all other agents are read-only",
+    "writer": "kakis_export.py writes the data indices; the nightly self-improvement job writes kakis_selfimprovement; all other agents are read-only",
 }
 
 
