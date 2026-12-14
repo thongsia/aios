@@ -13,13 +13,15 @@
     "kind": ["state", "feasibility", "prompt", "plan", "review", "brief", "bob_plan", "bob_results", "bob_log", "gate_message", "notification", "call_log", "log", "execution_report", "device", "data", "other"],
     "module": ["igor", "dory_planner", "dory_reviewer", "dory_saturation", "bob_harness", "bob_synth", "compress", "execution_batch", "gate_poller", "other"],
     "gate_decision": ["proceed", "abort", "auto_proceed", "pending"],
-    "call_status": ["ok", "failed", "timeout"]
+    "call_status": ["ok", "partial", "failed", "timeout", "open"]
   },
   "conventions": [
     "content policy: text artifacts <= 512KiB carry full `content`; larger text carries only `head` (first 2KiB) + sha256; binary carries only metadata. `original_path` always points at the canonical local copy.",
     "path prefix: run-workspace files use bare relative paths; Dory sub-workspace files use 'dory/...'; Bob sub-workspace files use 'bob/...' (per-harness `home/` sandboxes are never mirrored — per-harness raw output is inside bob_results.json raw_stdout).",
     "timestamps: ISO8601 with offset. Legacy naive timestamps (pre-2026-10-14 state files) are assumed +08:00 local wall clock.",
     "calls: seq is per-run monotonic. Reconstructed calls (legacy runs without calls.jsonl) carry 'reconstructed' in notes. Bob harness calls have variant=<harness name>.",
+    "call status: `open` = latest record of a never-closed call (crashed/interrupted run; the closed record with the same seq+module replaces it). bob_harness calls record the normalizer's per-harness status verbatim (ok|partial|failed); `partial` = output produced but degraded (e.g. 0 parsed steps).",
+    "calls.jsonl integrity: each line is a single-encoded JSON object. Double-encoded lines (a JSON string containing the record — hand-rolled shell quoting) are recovered by kakis_export.py with a stderr warning; other unparseable lines are skipped and the affected (seq, module) falls back to reconstruction. Append via kakis/scripts/kakis_call_log.py.",
     "run_doc.gates: per-gate decision/scope note; decided_at is null in v1 (per-gate timestamps not stored in state).",
     "write policy: only kakis_export.py writes these indices. All other agents are read-only."
   ],
@@ -86,7 +88,7 @@
         "iteration": {"type": ["integer", "null"], "description": "Dory iteration number"},
         "input_refs": {"type": "array", "items": {"type": "string"}},
         "output_refs": {"type": "array", "items": {"type": "string"}},
-        "status": {"type": "string", "enum": ["ok", "failed", "timeout"]},
+        "status": {"type": "string", "enum": ["ok", "partial", "failed", "timeout", "open"]},
         "goal": {"type": ["string", "null"]},
         "result_summary": {"type": ["string", "null"]},
         "notes": {"type": ["string", "null"]},

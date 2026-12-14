@@ -92,6 +92,13 @@ curl -s '$OS/kakis_calls/_search' -H 'Content-Type: application/json' \
   -d '{"query":{"terms":{"status":["failed","timeout"]}},"size":100}'
 ```
 
+Every degraded or failed call (`partial` = output produced but degraded, e.g.
+0 parsed steps on a bob_harness call; `open` = the run died mid-call):
+```bash
+curl -s '$OS/kakis_calls/_search' -H 'Content-Type: application/json' \
+  -d '{"query":{"terms":{"status":["failed","timeout","partial","open"]}},"size":100}'
+```
+
 ## Counts / health
 
 ```bash

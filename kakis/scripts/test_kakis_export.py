@@ -114,6 +114,35 @@ def test_calls_dedupe():
     assert out[0]["seq"] == 1 and out[-1]["seq"] == 3
 
 
+def test_calls_from_jsonl_recover_double_encoded():
+    d = Path(tempfile.mkdtemp())
+    try:
+        p = d / "calls.jsonl"
+        inner = json.dumps({"seq": 1, "module": "dory_planner",
+                            "ts": "2026-12-14T13:00:00+08:00", "status": "ok",
+                            "ended_ts": "2026-12-14T13:09:00+08:00",
+                            "result_summary_head": "r"})
+        p.write_text(json.dumps(inner) + "\n"                     # double-encoded -> recovered
+                     + "garbage not json\n"                       # unparseable -> skipped
+                     + json.dumps([1, 2, 3]) + "\n"               # non-dict -> skipped
+                     + json.dumps({"seq": "not-an-int", "module": "igor"}) + "\n"  # bad seq -> skipped
+                     + json.dumps({"seq": 2, "module": "igor", "status": "partial"}) + "\n")
+        import io
+        from contextlib import redirect_stderr
+        buf = io.StringIO()
+        with redirect_stderr(buf):
+            calls = ke.calls_from_jsonl(p)
+        assert len(calls) == 2, calls
+        assert calls[0]["seq"] == 1 and calls[0]["module"] == "dory_planner"
+        assert calls[0]["result_summary"] == "r"
+        assert calls[1]["seq"] == 2 and calls[1]["status"] == "partial"
+        warn = buf.getvalue()
+        assert "recovered 1" in warn and "skipped 3" in warn, warn
+    finally:
+        import shutil
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def test_reconstruct_calls(tmp_path=None):
     d = Path(tempfile.mkdtemp())
     try:

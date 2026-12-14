@@ -1,7 +1,7 @@
 ---
 name: Kakis
 description: "Research→Dory→Bob→execute orchestration with Telegram gates."
-version: 0.7.9
+version: 0.8.0
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -39,11 +39,21 @@ Don't use for:
 
 A copy of every run artifact, plus the sub-module call trace, is mirrored into OpenSearch on a private-network cluster (aliases `kakis_runs`, `kakis_artifacts`, `kakis_calls`) so other agents can use pipeline history as long-term memory. The schema and query recipes are self-described in the `kakis_meta` index (see the `kakis_memory` skill for the access protocol). Two mechanisms:
 
-1. **`calls.jsonl`** — for EVERY `delegate_task` dispatch and Bob harness run, append one JSON line to `<run_workspace>/calls.jsonl`:
-   ```json
-   {"seq": 3, "ts": "<ISO8601>", "module": "igor|dory_planner|dory_reviewer|bob_harness|bob_synth|execution_batch|compress", "variant": "<harness|batch label|null>", "iteration": 2, "goal_head": "<first 200 chars of the delegation goal>", "input_refs": ["dory/prompt_2.txt"], "status": "ok|failed|timeout", "ended_ts": "<ISO8601, null while open>", "result_summary_head": "<first 300 chars of the result>", "output_refs": ["dory/plan_2.txt"]}
+1. **`calls.jsonl`** — for EVERY `delegate_task` dispatch and Bob harness run, append one JSON line to `<run_workspace>/calls.jsonl` **via the canonical appender** — never hand-roll the JSON in shell (quoting mistakes double-encode the line into a JSON string, and the exporter must then recover or skip it):
    ```
-   `seq` is per-run monotonic. On the delegation's result return, append a CLOSED record with the same `seq`+`module` (status/ended_ts/summary/output_refs filled in) — the exporter keeps the latest record per (seq, module). A failed append is logged to `notification.log`; never block the pipeline on it.
+   python3 ~/.hermes/skills/aios/kakis/scripts/kakis_call_log.py \
+       --workspace <run_workspace> --seq 3 --module dory_planner --status open
+   # on the delegation's result return (same seq+module):
+   python3 ~/.hermes/skills/aios/kakis/scripts/kakis_call_log.py \
+       --workspace <run_workspace> --seq 3 --module dory_planner --status ok \
+       --goal "<delegation goal>" --summary "<result>" \
+       --input-ref dory/prompt_2.txt --output-ref dory/plan_2.txt
+   ```
+   The helper validates module/status, truncates goal/summary to the contract caps (200/300 chars), and appends exactly one single-encoded line:
+   ```json
+   {"seq": 3, "ts": "<ISO8601>", "module": "<module enum>", "variant": "<harness|batch label|null>", "iteration": 2, "goal_head": "<first 200 chars of the delegation goal>", "input_refs": ["dory/prompt_2.txt"], "status": "<status enum, see below>", "ended_ts": "<ISO8601, null while open>", "result_summary_head": "<first 300 chars of the result>", "output_refs": ["dory/plan_2.txt"]}
+   ```
+   `seq` is per-run monotonic. On the delegation's result return, append a CLOSED record with the same `seq`+`module` (status/ended_ts/summary/output_refs filled in) — the exporter keeps the latest record per (seq, module). Status values: `open` while the record is unclosed; on return `ok`, `failed`, `timeout` — and `bob_harness` calls record the normalizer's per-harness status verbatim (`ok|partial|failed`; `partial` = output produced but degraded, e.g. 0 parsed steps). A run that dies mid-call leaves its latest record `open` — that is the stuck-run signal (see `references/stuck-run-diagnosis.md`). A failed append is logged to `notification.log`; never block the pipeline on it.
 2. **`kakis_export.py`** — after every `kakis_state.json` phase update (end of Phase 0.5, Phase 1, Phase 2, Phase 3) and once more after the Phase 4 notification, run:
    ```
    python3 ~/.hermes/skills/aios/kakis/scripts/kakis_export.py <run_workspace>
@@ -269,7 +279,7 @@ When Telegram is unavailable, fall back to writing the notification to `notifica
 - **Per-run offset storage:** `gate_poller.py` uses a PER-GATE sentinel (`.gate_decided_<gate>`, e.g. `.gate_decided_gate2`) to prevent duplicate auto-proceeds. A single shared `.gate_decided` file is a bug: gate1's sentinel silently blocks gate2's auto-proceed forever (incident 2026-10-24 — gate2 waited 4h for a manual reply).
 - **Bob dispatch missing:** If `bob_dispatch.py` doesn't exist, the Bob phase fails. Check prerequisites before starting.
 - **State corruption:** Write `kakis_state.json` atomically (write to `.tmp` then rename).
-- **calls.jsonl is append-only history** — never truncate or rewrite it on resume; `seq` is per-run monotonic and the exporter dedupes open/closed records by (seq, module), keeping the latest. **Memory export is best-effort** — an unreachable OpenSearch must never delay or fail a phase: log to `notification.log` and move on; local files stay canonical.
+- **calls.jsonl is append-only history** — never truncate or rewrite it on resume; `seq` is per-run monotonic and the exporter dedupes open/closed records by (seq, module), keeping the latest. Append with `kakis_call_log.py` (the canonical appender): a hand-rolled line that double-encodes (a JSON string instead of an object) is recovered by the exporter only with a stderr warning — and before the 0.8.0 recovery it was silently dropped, degrading the mirror to reconstructed records. **Memory export is best-effort** — an unreachable OpenSearch must never delay or fail a phase: log to `notification.log` and move on; local files stay canonical.
 - **kakis_export.py OOM-kills on heavy run workspaces** — the exporter builds ALL artifact docs in memory before the chunked bulk; a run whose workspace contains a large cloned repo (e.g. cvelistV5, ~200k CVE JSONs) makes the actions list multi-GB and the process dies SIGKILL(-9) mid-export. With `--all`, the heavy run is processed LAST alphabetically, so the other runs' ok=True lines before the kill are misleading, and the killed run's kakis_runs doc stays stale (old status/counts) while already-bulked artifact chunks remain. Remedy (proven 2026-10-24): targeted sync — import the module (importlib from the script path), re-index only files with mtime newer than the last export watermark via the module's own `classify()`/`artifact_doc()`/`doc_id_artifact()` (GET each doc id first to separate new from existing paths), rebuild the run doc with `run_doc()` using live counts from `_count` (term on run_id) instead of re-walking, then `bulk()` + refresh. Never re-run the full walk to fix a few stale docs.
 - **Record the derivation rule next to every derived figure** in `verified_facts` (the exact match regex, bucket rule, join key). Two agents re-deriving the same count with different match rules disagree on valid data (a strict vs loose id-format filter silently changes a heading census), and the discrepancy reads as data drift rather than method drift.
 - **Implicit stage contracts:** Igor outputs `feasibility.md`; Dory outputs `final_prompt.txt`, `final_plan.txt`, `final_review.txt`; Bob expects the prompt and produces `plan.md` + `results.json`. These contracts are implicit — if any skill's output format changes, the handoff breaks. Verify artifact existence at each phase transition.

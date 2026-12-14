@@ -311,7 +311,10 @@ def walk_workspace(root: Path, prefix):
 def calls_from_jsonl(p: Path):
     """Parse calls.jsonl -> list of call docs.
 
-    Malformed lines are skipped. Open/closed records sharing (seq, module)
+    Malformed lines are skipped. Double-encoded lines (a JSON string
+    containing the record — produced by hand-rolled shell quoting) are
+    recovered with one extra decode and counted in a stderr warning; use
+    kakis_call_log.py for appends. Open/closed records sharing (seq, module)
     are deduplicated, keeping the latest (closed) record in file order.
     """
     if not p.is_file():
@@ -322,19 +325,25 @@ def calls_from_jsonl(p: Path):
         return []
     records = {}
     order = []
+    recovered = skipped = 0
     for line in lines:
         line = line.strip()
         if not line:
             continue
         try:
             rec = json.loads(line)
-        except json.JSONDecodeError:
-            continue
+            if isinstance(rec, str):
+                rec = json.loads(rec)
+                recovered += 1
+        except (json.JSONDecodeError, TypeError):
+            rec = None
         if not isinstance(rec, dict) or "seq" not in rec or "module" not in rec:
+            skipped += 1
             continue
         try:
             seq = int(rec["seq"])
         except (TypeError, ValueError):
+            skipped += 1
             continue
         key = (seq, str(rec["module"]))
         if key not in records:
@@ -353,6 +362,10 @@ def calls_from_jsonl(p: Path):
             "started_at": norm_ts(rec.get("ts")),
             "ended_at": norm_ts(rec.get("ended_ts")),
         }
+    if recovered or skipped:
+        print(f"WARNING: {p.name}: recovered {recovered} double-encoded line(s), "
+              f"skipped {skipped} unparseable line(s) — append via kakis_call_log.py",
+              file=sys.stderr)
     return [records[k] for k in order]
 
 
