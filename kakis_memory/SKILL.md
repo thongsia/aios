@@ -1,7 +1,7 @@
 ---
 name: kakis_memory
 description: "Use when any agent needs past Kakis pipeline runs or plans."
-version: 1.1.0
+version: 1.1.1
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -48,6 +48,7 @@ One doc per nightly analysis of recent Kakis runs: findings (failures + root cau
 - Doc id: `nightly-<YYYYMMDD>` (local +08 date; `-<HHMM>` suffix on same-day re-runs).
 - Read recent notes: sort `ts` desc. Each doc carries `watermark` (latest run `updated_at` analyzed), so the docs chain into a continuous log — `watermark` is also the cursor a new analysis resumes from.
 - Use when: a run failed or misbehaved and you want to know whether a fix already landed (`fixes_applied.commit_sha`), before planning a related run (check `findings[].recurring` for recurring failure modes), or to see what the pipeline learned last night (`summary`).
+- Operating the loop (job identity, window/watermark mechanics, fix policy, note schema, manual trigger): `references/selfimprovement-loop.md`.
 
 ## Schema discovery protocol (the contract)
 

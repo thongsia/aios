@@ -1,0 +1,34 @@
+# Nightly self-improvement loop — operating the contract
+
+The loop turns Kakis run history into skillset fixes. One doc per night in `kakis_selfimprovement` is its durable record; the cron job's prompt is its full contract; this file is the operator's view.
+
+## Identity
+
+- Cron job `kakis-selfimprovement-nightly` (id `b9138fac8663`): agent job (reasoning, not a script), `0 1 * * *` Asia/Singapore, loads skills kakis_memory + aios-repo-maintenance, delivers its report to the creating chat.
+- Reads: `kakis_runs` / `kakis_artifacts` / `kakis_calls` / `kakis_meta` + previous notes. Writes: `kakis_selfimprovement` ONLY.
+- Fixes land as aios repo commits via the aios-repo-maintenance workflow (commit AND push, every install re-synced, `kakis_meta` republished when schema/cookbook changes).
+
+## Windowing (the watermark chain)
+
+- Each note carries `watermark` = the max `updated_at` seen across ALL `kakis_runs` at analysis time (queried separately — not derived from the analyzed runs only).
+- Next run analyzes `kakis_runs` with `updated_at > watermark`, capped at 14 days back. First run (no notes yet): the 3 most recently updated runs.
+- Doc id `nightly-<YYYYMMDD>` (local +08); a same-day manual fire writes `nightly-<YYYYMMDD>-<HHMM>`.
+- An idle night (no run updated since the watermark, no fix) writes NO doc — the watermark is unchanged, so a later run update is still captured.
+
+## What it fixes (and what it never does)
+
+- Fix only when ALL hold: root cause clearly attributable to the pipeline (skill text, script, harness wiring, index setup — not user data, not the run's goal/scope); the fix is targeted (small patch, no redesign); the failure mechanism is evidenced from the run's call trace / artifacts. Otherwise → `pending_recommendations`.
+- Never: modify a run workspace, re-run the exporter on a run, or touch in-progress runs (`status: in_progress` or phase not in {completed, aborted}) — those get `runs_in_progress_noted` only.
+- Finding categories: `harness-infra` (missing binary, model-id drift, OOM/kill, timeout, network) | `skill-defect` (prompt/contract/doc inconsistency, broken handoff, script bug) | `run-specific` | `user-scope` | `unknown`. `recurring=true` when the same category + mechanism appears in the last 5 notes — recurring findings are prioritized.
+
+## Note doc schema
+
+`ts`, `window_start`, `window_end`, `watermark`, `runs_analyzed[]`, `runs_in_progress_noted[]`, `findings[{run_id, module, call_status, category, recurring, error_head, root_cause, fixed, fix_summary}]`, `fixes_applied[{files, summary, commit_sha}]`, `pending_recommendations[]`, `summary` (≤ 10 lines). Every finding cites run_id + module (+ seq) evidence — no fabricated findings.
+
+## Operations
+
+- **Manual fire**: cronjob `run` on the job id — same prompt, same contract; the report re-enters the conversation when done.
+- **Adjust scope/policy**: edit the job's prompt via cronjob `update` — the prompt IS the full contract; keep its HARD RULES block (read-only indices, fix criteria, never-touch list) intact when editing.
+- **Missed night**: catch-up runs once on return; the watermark logic absorbs the gap (14-day cap).
+- **Job reports a git divergence** (ff-only failed): reconcile the repo manually — the job never force-resets, and its note doc is still written.
+- **Schema or field change**: change three things together — the index mapping, the job's prompt (field list), and this file — or the job and the docs silently disagree.
