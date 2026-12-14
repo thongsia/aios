@@ -1,7 +1,7 @@
 ---
 name: kakis_memory
 description: "Use when any agent needs past Kakis pipeline runs or plans."
-version: 1.0.2
+version: 1.1.0
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -27,8 +27,27 @@ Kakis pipeline runs are mirrored into a private-network OpenSearch cluster so an
 ## Endpoint
 
 - Base URL: a private-network address (no auth — trusted network). Resolve it from `AIOS_OPENSEARCH` (process env, or set in `~/.hermes/.env` — the kakis scripts read the same setting and exit with a clear not-configured message when it is unset, so mirroring is skipped rather than erroring the run). In the examples below: `OS="${AIOS_OPENSEARCH:-http://<your-opensearch>:9200}"`.
-- Read via ALIASES only: `kakis_runs`, `kakis_artifacts`, `kakis_calls`, `kakis_meta`. Never versioned index names (`*_v1`) — they change with schema versions.
-- **Write policy: READ-ONLY for all agents.** The only writer is `kakis_export.py` (the Kakis pipeline). There is no auth, so this convention is the only guardrail — do not index, delete, or update docs in these indices.
+- Read via ALIASES only: `kakis_runs`, `kakis_artifacts`, `kakis_calls`, `kakis_meta`, `kakis_selfimprovement`. Never versioned index names (`*_v1`) — they change with schema versions.
+- **Write policy: READ-ONLY for all agents.** The only writers are `kakis_export.py` (the Kakis pipeline → data indices) and the nightly self-improvement job (→ `kakis_selfimprovement` only). There is no auth, so this convention is the only guardrail — do not index, delete, or update docs in any of these indices.
+
+## Local run workspace (`~/.hermes/kakis-runs/<run_id>/`)
+
+Fresher than the mirror for in-flight and just-finished runs:
+
+- `feasibility.md` — the Gate-0 memo (the document under review).
+- `kakis_state.json` — goal, gate state, `verified_facts` (the claim registry), `prior_run.deliverables` (path to the prior run's workspace: `cache/` per-source caches, `scripts/`, `dataset/`, `report/`), `igor_transcript`.
+- `calls.jsonl` — call trace; `result_summary_head` carries each researcher's conclusion.
+- `data/` — run inputs and feed/window snapshots (prior-run copies under `data/prior/`).
+
+The workspace holds the very inputs a memo cites — re-derive its claims from disk before probing the network.
+
+## Self-improvement notes (`kakis_selfimprovement`)
+
+One doc per nightly analysis of recent Kakis runs: findings (failures + root causes, classified and flagged recurring), fixes applied to the aios skillset (with commit SHAs), and pending recommendations for the user. Written only by the nightly self-improvement job — every other agent reads it.
+
+- Doc id: `nightly-<YYYYMMDD>` (local +08 date; `-<HHMM>` suffix on same-day re-runs).
+- Read recent notes: sort `ts` desc. Each doc carries `watermark` (latest run `updated_at` analyzed), so the docs chain into a continuous log — `watermark` is also the cursor a new analysis resumes from.
+- Use when: a run failed or misbehaved and you want to know whether a fix already landed (`fixes_applied.commit_sha`), before planning a related run (check `findings[].recurring` for recurring failure modes), or to see what the pipeline learned last night (`summary`).
 
 ## Schema discovery protocol (the contract)
 
