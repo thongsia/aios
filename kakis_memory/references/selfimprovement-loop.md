@@ -18,6 +18,7 @@ The loop turns Kakis run history into skillset fixes. One doc per night in `kaki
 ## What it fixes (and what it never does)
 
 - Fix only when ALL hold: root cause clearly attributable to the pipeline (skill text, script, harness wiring, index setup — not user data, not the run's goal/scope); the fix is targeted (small patch, no redesign); the failure mechanism is evidenced from the run's call trace / artifacts. Otherwise → `pending_recommendations`.
+- **Autonomy**: fixes are applied autonomously — no per-fix user confirmation (standing user mandate, 2026-12-14). The user is notified of REGRESSIONS only: a fix that breaks something (test failure, a pipeline step erroring that didn't before, a run failing in a way it didn't). Verify each fix before reporting it (compile/import check, targeted test, or re-deriving the failure case).
 - Never: modify a run workspace, re-run the exporter on a run, or touch in-progress runs (`status: in_progress` or phase not in {completed, aborted}) — those get `runs_in_progress_noted` only.
 - Finding categories: `harness-infra` (missing binary, model-id drift, OOM/kill, timeout, network) | `skill-defect` (prompt/contract/doc inconsistency, broken handoff, script bug) | `run-specific` | `user-scope` | `unknown`. `recurring=true` when the same category + mechanism appears in the last 5 notes — recurring findings are prioritized.
 
