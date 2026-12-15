@@ -459,12 +459,43 @@ def reconstruct_calls(run_ws: Path, dory_ws, bob_ws, run_id, state):
     return calls
 
 
+# Modules whose reconstructed record is a single summary event per run;
+# any live record of the module covers it for dedupe purposes.
+_SINGLETON_MODULES = frozenset({"igor", "bob_synth", "compress"})
+
+
+def _event_key(c):
+    """Identity of a call event, independent of the seq it was logged under.
+
+    Reconstruction re-derives seq from scratch, so (seq, module) only
+    collides with live records by accident — shadow duplicates of the same
+    event would slip through under different seq numbers. Match on what
+    the call IS instead: module + variant (bob_harness), module +
+    iteration (dory planner/reviewer), or module alone for singletons.
+    """
+    mod = c["module"]
+    if mod in _SINGLETON_MODULES:
+        return (mod, "m")
+    if c.get("variant") is not None:
+        return (mod, "v", c["variant"])
+    if c.get("iteration") is not None:
+        return (mod, "i", c["iteration"])
+    return (mod, "m")
+
+
 def dedupe_calls(primary, additions):
-    """Keep primary calls; add reconstructed calls whose (seq, module) is not in primary."""
-    seen = {(c["seq"], c["module"]) for c in primary}
+    """Keep primary calls; add reconstructed calls not already covered by a
+    primary call of the same event identity (see _event_key).
+
+    Records lacking both variant and iteration degrade to module-only
+    matching, which can under-dedupe but never drops a genuinely missing
+    record — the safe direction.
+    """
+    seen = {_event_key(c) for c in primary}
     for c in additions:
-        if (c["seq"], c["module"]) not in seen:
-            seen.add((c["seq"], c["module"]))
+        k = _event_key(c)
+        if k not in seen:
+            seen.add(k)
             primary.append(c)
     primary.sort(key=lambda c: (c["seq"], c["module"]))
     return primary

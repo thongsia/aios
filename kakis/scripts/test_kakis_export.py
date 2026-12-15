@@ -114,6 +114,38 @@ def test_calls_dedupe():
     assert out[0]["seq"] == 1 and out[-1]["seq"] == 3
 
 
+def test_calls_dedupe_event_identity():
+    # Reconstruction re-derives its own seq numbering, so (seq, module)
+    # never collides with live records — the old key let shadow duplicates
+    # of live events through under different seq numbers (win-pt2025
+    # 2026-12-14: reconstructed seq 8-12 mirrored alongside the live
+    # seq 16-21 records of the same Bob dispatch).
+    primary = [
+        {"seq": 1, "module": "igor", "iteration": 1},
+        {"seq": 2, "module": "dory_planner", "iteration": 1},
+        {"seq": 16, "module": "bob_synth", "variant": "dispatch"},
+        {"seq": 17, "module": "bob_harness", "variant": "qwen"},
+        {"seq": 18, "module": "bob_harness", "variant": "dsh"},
+    ]
+    additions = [
+        {"seq": 1, "module": "dory_planner", "iteration": 1},        # shadow of live -> dropped
+        {"seq": 2, "module": "dory_planner", "iteration": 2},        # genuinely missing -> kept
+        {"seq": 7, "module": "igor"},                                # shadow of live igor (singleton) -> dropped
+        {"seq": 8, "module": "bob_harness", "variant": "qwen"},      # shadow of live -> dropped
+        {"seq": 9, "module": "bob_harness", "variant": "opencode"},  # genuinely missing -> kept
+        {"seq": 12, "module": "bob_synth"},                          # shadow of live bob_synth (singleton) -> dropped
+    ]
+    out = ke.dedupe_calls(primary, additions)
+    keys = {(c["seq"], c["module"], c.get("variant"), c.get("iteration")) for c in out}
+    assert len(out) == 7, out
+    assert (2, "dory_planner", None, 2) in keys
+    assert (9, "bob_harness", "opencode", None) in keys
+    assert (8, "bob_harness", "qwen", None) not in keys
+    assert (1, "dory_planner", None, 1) not in keys
+    assert (7, "igor", None, None) not in keys
+    assert (12, "bob_synth", None, None) not in keys
+
+
 def test_calls_from_jsonl_recover_double_encoded():
     d = Path(tempfile.mkdtemp())
     try:
