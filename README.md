@@ -12,7 +12,7 @@ the agent picks them up.
 
 | Skill | Version | What it does |
 |---|---|---|
-| [`Kakis`](kakis/) | 0.8.0 | The orchestrator: User (goals) → Igor → Dory (prompt) → Bob (plan) → Execute, with three Telegram decision gates. User supplies a goal, Kakis does the rest. [diagram](kakis/kakis.png) |
+| [`Kakis`](kakis/) | 0.8.2 | The orchestrator: User (goals) → Igor → Dory (prompt) → Bob (plan) → Execute, with three Telegram decision gates. User supplies a goal, Kakis does the rest. [diagram](kakis/kakis.png) |
 | [`Igor`](igor/) | 1.0.4 | Feasibility research assistant: a single research subagent produces a GO / RISKY / NO-GO verdict. Particular emphasis on data availability and skills recall (WIP). |
 | [`Dory`](dory/) | 1.1.5 | Iterative plan-review loop (subplanner ↔ subreviewer) until theoretical (ideation) saturation is reached. Outputs a final prompt as high-level specs. [diagram](dory/dory.png) |
 | [`Bob`](bob/) | 1.2.0 | Fan-out/fan-in: dispatch a prompt (specs) to multiple AI agents to produce individual plans, evaluates them, then synthesize a best-of-breed plan. Not simply merge, but pick the best and augment with the rest. [diagram](bob/bob.png) |
@@ -78,7 +78,7 @@ disagrees, the meta doc wins.
 | Script | Purpose |
 |---|---|
 | `kakis_indices.py` | Create the four indices + aliases (idempotent) |
-| `kakis_export.py` | Mirror one run (`<run_workspace>`) or all runs (`--all`) into OpenSearch. Deterministic doc ids → re-runs are idempotent upserts. Best-effort: the Kakis pipeline never aborts on export failure. Recovers double-encoded `calls.jsonl` lines with a warning |
+| `kakis_export.py` | Mirror one run (`<run_workspace>`) or all runs (`--all`) into OpenSearch. Deterministic doc ids → re-runs are idempotent upserts. Best-effort: the Kakis pipeline never aborts on export failure. Recovers double-encoded `calls.jsonl` lines with a warning; reconstructed calls are deduped against live records by event identity (module + variant/iteration), not by seq |
 | `kakis_call_log.py` | Canonical `calls.jsonl` appender (validates module/status, one single-encoded line per call — the mandated way for the pipeline to record the call trace) |
 | `kakis_publish_meta.py` | (Re)publish schema + query cookbook + index map into `kakis_meta` |
 | `test_kakis_export.py` | Unit tests for the exporter's pure functions (`python3 -m pytest test_kakis_export.py`) |
