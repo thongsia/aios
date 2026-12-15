@@ -15,14 +15,14 @@ the agent picks them up.
 | [`Kakis`](kakis/) | 0.8.2 | The orchestrator: User (goals) → Igor → Dory (prompt) → Bob (plan) → Execute, with three Telegram decision gates. User supplies a goal, Kakis does the rest. [diagram](kakis/kakis.png) |
 | [`Igor`](igor/) | 1.0.4 | Feasibility research assistant: a single research subagent produces a GO / RISKY / NO-GO verdict. Particular emphasis on data availability and skills recall (WIP). |
 | [`Dory`](dory/) | 1.1.5 | Iterative plan-review loop (subplanner ↔ subreviewer) until theoretical (ideation) saturation is reached. Outputs a final prompt as high-level specs. [diagram](dory/dory.png) |
-| [`Bob`](bob/) | 1.2.0 | Fan-out/fan-in: dispatch a prompt (specs) to multiple AI agents to produce individual plans, evaluates them, then synthesize a best-of-breed plan. Not simply merge, but pick the best and augment with the rest. [diagram](bob/bob.png) |
+| [`Bob`](bob/) | 1.2.1 | Fan-out/fan-in: dispatch a prompt (specs) to multiple AI agents to produce individual plans, evaluates them, then synthesize a best-of-breed plan. Not simply merge, but pick the best and augment with the rest. [diagram](bob/bob.png) |
 
 ### Supporting skills
 
 | Skill | Version | What it does |
 |---|---|---|
 | [`Billy`](billy/) | 1.4.0 | Study publisher: uploads the most recent completed Kakis run to a new private GitHub repo, following common sense conventions, e.g. common structure, layman lingo, labelled tables and figures etc. |
-| [`kakis_memory`](kakis_memory/) | 1.1.2 | Access protocol for the OpenSearch mirror — how any other agent discovers and queries Kakis history and the nightly self-improvement notes |
+| [`kakis_memory`](kakis_memory/) | 1.1.3 | Access protocol for the OpenSearch mirror — how any other agent discovers and queries Kakis history and the nightly self-improvement notes |
 | [`prompt-writing`](prompt-writing/) | 1.0.1 | Production-grade prompt writing patterns (Anthropic canonical style), used to write an improved prompt to Dory for her next iteration. |
 | [`aios-repo-maintenance`](aios-repo-maintenance/) | 0.2.6 | Maintains the skillset itself: apply fixes and keep the repo, live install, and published kakis_meta docs in sync. |
 
