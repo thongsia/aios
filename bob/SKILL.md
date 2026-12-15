@@ -1,7 +1,7 @@
 ---
 name: Bob
 description: "Fan-out/fan-in planning: dispatch a prompt to multiple AI coding agents, collect and synthesize a best-of-breed implementation plan."
-version: 1.2.0
+version: 1.2.1
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -95,6 +95,8 @@ User prompt
 │    → strengths/weaknesses per plan (JSON)        │
 │    → best plan by auto-score (highest wins)      │
 │    → ANSI/control-char repair for JSON output    │
+│    → 2 retries on transient failures (exit≠0,   │
+│      unparseable JSON); timeouts never retried   │
 │                                                  │
 │  Phase 2: Augmentation (single subprocess)       │
 │    → basis plan compact summary + strength       │
@@ -135,7 +137,8 @@ Each invocation creates a temporary workspace under `~/.hermes/bob-workspaces/bo
 
 Output files per run:
 - `plan.md` — synthesized best-of-breed plan with optional `## Augmentation Log` section showing what was incorporated from each non-basis harness
-- `results.json` — raw normalized + scored results plus `evaluation` key with the full phase-1 evaluation JSON (strengths/weaknesses, selection rationale)
+- `results.json` — raw normalized + scored results plus `evaluation` key with the full phase-1 evaluation JSON (strengths/weaknesses, selection rationale). Per-harness `raw_stdout` is a bounded inline preview (50KB); the FULL stdout is preserved verbatim in `raw/<harness>.stdout.txt` (path in `raw_stdout_path`, `raw_stdout_truncated: true` when the preview was cut)
+- `raw/` — verbatim per-harness stdout (`<harness>.stdout.txt`), lossless; safe to re-derive plans from
 - `<harness>/` — per-harness raw output directories
 
 ## Partial Failure Tolerance

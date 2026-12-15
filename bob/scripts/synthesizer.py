@@ -18,6 +18,7 @@ import json
 import re
 import subprocess
 import os
+import time
 import warnings
 from collections import namedtuple
 from pathlib import Path
@@ -27,6 +28,8 @@ SynthesisResult = namedtuple('SynthesisResult', ['plan_text', 'metadata'])
 
 SAFETY_MARGIN = 15        # seconds reserved for parsing, fallback, dispatch
 MAX_AUG_RETRIES = 2       # retry attempts for augmentation (3 total)
+MAX_EVAL_RETRIES = 2      # retry attempts for Phase-1 evaluation (3 total)
+EVAL_RETRY_DELAY = 5      # seconds to wait before retrying a failed evaluation
 EVAL_TIMEOUT_FRACTION = 0.5  # eval gets 50% of usable timeout (was 0.4 — too aggressive for slow models)
 AUG_TIMEOUT_FRACTION = 0.5   # augmentation gets the remaining 50%
 COMPACT_OVERVIEW_LIMIT = 200  # truncate overview in compact summaries
@@ -283,6 +286,12 @@ def _evaluate_single_plan(harness: str, compact: str,
                           timeout: int) -> dict:
     """Evaluate a single plan via hermes chat subprocess.
 
+    Transient failures (non-zero exit — e.g. a vLLM exit-1 blip — or
+    unparseable output) are retried up to MAX_EVAL_RETRIES times with a
+    short delay. Timeouts are never retried: each attempt already
+    consumed the full per-evaluation timeout budget, and retrying would
+    multiply the Phase-1 wall time.
+
     Returns:
         {"harness": str, "strengths": [...], "weaknesses": [...], "error": str|None}
     """
@@ -291,51 +300,80 @@ def _evaluate_single_plan(harness: str, compact: str,
         compact_plan=compact,
     )
     env = _synthesis_env()
-    result = _eval_fallback_single(harness,
-                                    "Evaluation LLM returned empty output")
 
-    try:
-        proc = subprocess.run(
-            ["hermes", "chat", "-q", prompt,
-             "--ignore-rules", "--max-turns", "1"],
-            capture_output=True, text=True, timeout=timeout, env=env,
-        )
-        if proc.returncode != 0:
-            return _eval_fallback_single(
-                harness,
-                f"hermes chat exit code {proc.returncode}: "
-                f"{proc.stderr.strip()}")
+    for attempt in range(1, MAX_EVAL_RETRIES + 2):
+        try:
+            proc = subprocess.run(
+                ["hermes", "chat", "-q", prompt,
+                 "--ignore-rules", "--max-turns", "1"],
+                capture_output=True, text=True, timeout=timeout, env=env,
+            )
+            if proc.returncode != 0:
+                if attempt <= MAX_EVAL_RETRIES:
+                    print(f"[bob]   {harness} eval attempt {attempt} "
+                          f"failed (exit {proc.returncode}); "
+                          f"retrying in {EVAL_RETRY_DELAY}s")
+                    time.sleep(EVAL_RETRY_DELAY)
+                    continue
+                return _eval_fallback_single(
+                    harness,
+                    f"hermes chat exit code {proc.returncode} after "
+                    f"{attempt} attempts: {proc.stderr.strip()}")
 
-        text = _extract_json(proc.stdout)
-        if not text:
-            return _eval_fallback_single(
-                harness,
-                f"JSON extraction failed (stdout: {len(proc.stdout)} bytes)")
+            text = _extract_json(proc.stdout)
+            if not text:
+                if attempt <= MAX_EVAL_RETRIES:
+                    print(f"[bob]   {harness} eval attempt {attempt} "
+                          f"produced no parseable JSON; retrying")
+                    prompt += (
+                        "\n\nPrevious attempt produced no parseable JSON. "
+                        "Output ONLY a JSON object.")
+                    time.sleep(EVAL_RETRY_DELAY)
+                    continue
+                return _eval_fallback_single(
+                    harness,
+                    f"JSON extraction failed after {attempt} attempts "
+                    f"(stdout: {len(proc.stdout)} bytes)")
 
-        data = json.loads(text)
-        if not isinstance(data, dict):
-            return _eval_fallback_single(harness, "Non-object JSON returned")
-        if 'strengths' not in data or not isinstance(data['strengths'], list):
-            data['strengths'] = []
-        if 'weaknesses' not in data or not isinstance(data['weaknesses'], list):
-            data['weaknesses'] = []
+            data = json.loads(text)
+            if not isinstance(data, dict):
+                return _eval_fallback_single(harness, "Non-object JSON returned")
+            if 'strengths' not in data or not isinstance(data['strengths'], list):
+                data['strengths'] = []
+            if 'weaknesses' not in data or not isinstance(data['weaknesses'], list):
+                data['weaknesses'] = []
 
-        return {
-            'harness': harness,
-            'strengths': data['strengths'],
-            'weaknesses': data['weaknesses'],
-            'error': None,
-        }
+            if attempt > 1:
+                print(f"[bob]   {harness} eval OK (attempt {attempt})")
+            return {
+                'harness': harness,
+                'strengths': data['strengths'],
+                'weaknesses': data['weaknesses'],
+                'error': None,
+            }
 
-    except subprocess.TimeoutExpired:
-        return _eval_fallback_single(harness, "Evaluation LLM timed out")
-    except subprocess.SubprocessError as e:
-        return _eval_fallback_single(harness, str(e))
-    except json.JSONDecodeError as e:
-        return _eval_fallback_single(harness,
-                                      f"Invalid JSON: {e}")
-    except Exception as e:
-        return _eval_fallback_single(harness, str(e))
+        except subprocess.TimeoutExpired:
+            # Never retry a timeout — see docstring.
+            return _eval_fallback_single(harness, "Evaluation LLM timed out")
+        except subprocess.SubprocessError as e:
+            if attempt <= MAX_EVAL_RETRIES:
+                time.sleep(EVAL_RETRY_DELAY)
+                continue
+            return _eval_fallback_single(harness, str(e))
+        except json.JSONDecodeError as e:
+            if attempt <= MAX_EVAL_RETRIES:
+                prompt += "\n\nPrevious attempt had invalid JSON. Fix and try again."
+                time.sleep(EVAL_RETRY_DELAY)
+                continue
+            return _eval_fallback_single(harness,
+                                         f"Invalid JSON after {attempt} attempts: {e}")
+        except Exception as e:
+            return _eval_fallback_single(harness, str(e))
+
+    # Unreachable in practice (the final attempt always returns), but keeps
+    # the function total for static checkers.
+    return _eval_fallback_single(harness,
+                                 "Evaluation failed after all attempts")
 
 
 def _eval_fallback_single(harness: str, reason: str) -> dict:

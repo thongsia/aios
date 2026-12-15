@@ -43,6 +43,7 @@ API_KEY_VARS = [
 
 WORKSPACE_ROOT = Path.home() / ".hermes" / "bob-workspaces"
 LAST_RUN_FILE = WORKSPACE_ROOT / ".last_run"
+RAW_STDOUT_PREVIEW = 50000  # inline raw_stdout preview in results.json; full stdout is preserved verbatim under raw/
 
 
 def parse_args() -> argparse.Namespace:
@@ -361,14 +362,29 @@ def main():
         f.write(plan_text)
     print(f"\n[bob] Plan saved to: {plan_md}")
 
-    # Save raw results to workspace for debugging
+    # Save raw results to workspace for debugging. The full per-harness
+    # stdout is preserved verbatim under raw/ — results.json carries only
+    # a bounded preview (the old hard 50KB cut silently dropped the tail
+    # of long plans and misled anyone re-deriving a plan from results.json).
     results_file = workspace / "results.json"
+    raw_dir = workspace / "raw"
+    normalized_docs = []
+    for n, r in zip(normalized, results):
+        raw = r.get("stdout", "")
+        entry = {**n, "raw_stdout": raw[:RAW_STDOUT_PREVIEW]}
+        try:
+            raw_dir.mkdir(exist_ok=True)
+            raw_path = raw_dir / f"{n['harness']}.stdout.txt"
+            raw_path.write_text(raw)
+            entry["raw_stdout_path"] = str(raw_path)
+        except OSError:
+            pass
+        if len(raw) > RAW_STDOUT_PREVIEW:
+            entry["raw_stdout_truncated"] = True
+        normalized_docs.append(entry)
     with open(results_file, "w") as f:
         json.dump({
-            "normalized": [
-                {**n, "raw_stdout": r.get("stdout", "")[:50000]}
-                for n, r in zip(normalized, results)
-            ],
+            "normalized": normalized_docs,
             "scores": {plan["harness"]: score for plan, score in scored},
             "evaluation": metadata.get("evaluation"),
         }, f, indent=2, default=str)
