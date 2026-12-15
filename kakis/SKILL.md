@@ -1,7 +1,7 @@
 ---
 name: Kakis
 description: "Research→Dory→Bob→execute orchestration with Telegram gates."
-version: 0.8.0
+version: 0.8.1
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -284,6 +284,7 @@ When Telegram is unavailable, fall back to writing the notification to `notifica
 - **Record the derivation rule next to every derived figure** in `verified_facts` (the exact match regex, bucket rule, join key). Two agents re-deriving the same count with different match rules disagree on valid data (a strict vs loose id-format filter silently changes a heading census), and the discrepancy reads as data drift rather than method drift.
 - **Implicit stage contracts:** Igor outputs `feasibility.md`; Dory outputs `final_prompt.txt`, `final_plan.txt`, `final_review.txt`; Bob expects the prompt and produces `plan.md` + `results.json`. These contracts are implicit — if any skill's output format changes, the handoff breaks. Verify artifact existence at each phase transition.
 - **Enumerate ALL output files before verifying** — a subagent can claim "X is in file Y" and be wrong. Use `search_files(target='files', path=<output_dir>)` to get the real file list, then check each file — a separate scope or result set may live in a differently-named file the subagent did not mention. If you only check the "obvious" file, you will miss data and potentially accept a report with missing sections.
+- **Orchestrator spot-checks must introspect artifact schemas before asserting** — a verification script that hard-codes key names produced two FALSE alarms on a clean 2026-12-14 run (manifest read as `per_id` when the worker wrote `entries`; hash compared against `sha256` when the manifest key was `raw_body_sha256`). Print the top-level keys/sample first, then re-assert; a mismatch is only a worker defect after the check itself is proven schema-correct. Prefer re-deriving the figure from raw sources over diffing against the worker's own key names.
 - **Never accept a subagent's "verification PASS" as ground truth** — run your own independent checks. Verify the reported figures against the source data, and check that every file the subagent says exists actually exists and is non-empty. A subagent can hallucinate a file path, misreport a number, or pass verification on a partial result while still being correct on the remaining files.
 - **Compression failure:** If a compression subagent fails (timeout, context overflow), fall back to using the raw artifacts (`dory_brief.md` ← `final_plan.txt`, `bob_brief.md` ← `bob_plan.md`). The pipeline should never abort because of a compression failure.
 - **Device verification is a feedback loop, not a restart** — when the plan's acceptance includes manual device checks (e.g. mobile web on real phones), the run completes at "automated green + checklist pending" and the user runs the checklist on hardware. Device results usually come back partial or vague ("behaviour changed"). Do NOT restart the pipeline and do NOT block on clarification: hypothesize the mechanism from the code, apply a minimal targeted fix, re-run the automated gate + pins, and request a targeted re-test. A timed-out clarification is not a blocker — fix the most likely mechanism, document the assumption in state, and let the re-test answer which hypothesis was right.
