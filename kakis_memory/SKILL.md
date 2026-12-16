@@ -1,7 +1,7 @@
 ---
 name: kakis_memory
 description: "Use when any agent needs past Kakis pipeline runs or plans."
-version: 1.1.3
+version: 1.1.4
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -86,7 +86,7 @@ Full copy-pasteable recipes: `kakis_meta` doc `query-cookbook` (or `~/.hermes/sk
 
 ## Pitfalls
 
-- **No auth, no write.** If a query errors with a missing index, you are hitting a versioned index name — re-discover via aliases.
+- **No auth means no permission errors either.** A missing-index error is a versioned name or typo, not a wall — re-discover via aliases. (Writes: see the Endpoint write policy — two named writers, everyone else read-only.)
 - **content can be absent** by design (files > 512KiB or binary). Fall back to `head` + `original_path` (local canonical copy; reachable if you run on this host).
 - **Reconstructed calls** (legacy runs, or live records the exporter could not read) carry `reconstructed` in `notes`; they are filename-inferred, less precise than live `calls.jsonl` records.
 - **Legacy timestamps**: pre-2026-10-14 naive timestamps are assumed +08:00 local.
