@@ -1,7 +1,7 @@
 ---
 name: aios-repo-maintenance
 description: "Maintain the aios skillset repo: fixes, sync, republish."
-version: 0.2.6
+version: 0.2.7
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -23,7 +23,7 @@ Apply fixes to the aios skillset repo (docs, skill files, scripts) and keep all 
 
 ## Sync before editing
 
-The repo copy lags origin/master — the user pushes from other machines/sessions, so the remote advances between sessions. Before the first edit: `git status --short` must be clean (inspect and capture uncommitted work before any sync), then `git fetch -q origin && git merge --ff-only origin/master`. If the fast-forward fails, stop and report the divergence — never force-reset or rebase the edit copy.
+The repo copy lags origin/master — the user pushes from other machines/sessions, so the remote advances between sessions. Before the first edit: `git status --short` must be clean (inspect and capture uncommitted work before any sync), then `git fetch -q origin && git merge --ff-only origin/master`. If the fast-forward fails, stop and report the divergence — never force-reset or rebase the edit copy. Check the OTHER direction too: `git rev-list --count origin/master..HEAD` — non-zero means other sessions' commits sit unpushed locally (usually a push blocked on an expired gh token; `gh auth status` shows it, the user may need to re-login). Push them before stacking your own commits on top.
 
 ## Setup audit (env, endpoints, harnesses)
 
@@ -52,13 +52,14 @@ When a new durable index joins the mirror, keep every copy consistent in one pas
 4. Mechanical word normalizations (e.g. spelling variants) across the repo: replace all case variants, then grep for zero remaining, then check whether the word also occurs in published artifacts (it triggers step 9).
 5. ASCII diagrams with column annotations: never align by eye. Compute the anchor column index in Python, place the annotation segments, assert no two segments overlap in a row, then splice the block in.
 6. Bump the frontmatter `version` of every skill whose content changed, and reconcile the README version table against every skill's frontmatter — check ALL rows, not just the ones you touched; the table drifts.
-7. Commit in logical groups (one skill per commit with its version bump; README per commit; cross-skill contracts together; mechanical normalization last). Commit means commit AND push — push every commit.
+7. Verify, then commit in logical groups (one skill per commit with its version bump; README per commit; cross-skill contracts together; mechanical normalization last). Before the first commit: `python3 -m py_compile` every changed script and run the repo's test suites (`python3 -m pytest kakis/scripts/test_kakis_export.py`); logic that shells out to an LLM gets a targeted test with `subprocess.run` mocked (queued fake returncode/stdout pairs, no-op `time.sleep`, assert call counts per scenario — retry paths N calls, never-retry paths 1). Under the autonomy mandate (fixes apply without per-fix confirmation) there is no human between edit and push — this gate is the regression gate. Commit means commit AND push — push every commit.
 8. Re-sync EVERY install found in Layout: in each one, first `git status --short` — uncommitted drift may be self-improvement edits that belong in the repo; capture it as a patch, apply to the repo, commit, push. `M` and `??` entries are both drift — sessions routinely create files in the install (reference docs, scripts) that never get committed. Apply the captured patch with `git apply --check` first: a failed check means the remote landed an edit on the same file between the install's base and origin/master — re-apply the intended change by hand on top of the synced version rather than forcing the stale patch, then verify each applied file is byte-identical to the install's working file. Then `git fetch -q && git reset --hard origin/master && git status --short` must be empty.
 9. If `schema-v1.json` or `query-cookbook.md` changed: run `kakis_publish_meta.py` (with `--opensearch` if the env var is unset), then verify the live bodies by reading them back — `_search` against the `kakis_meta` alias (a direct `_doc/<id>` GET 400s because the doc ids contain slashes), and grep each body for the old wording → expect zero.
 10. Report per item: fixed / no-change-needed with the reason, version bumps, commit SHAs, install clean, live docs verified.
 
 ## Pitfalls
 
+- **A patch that anchors on a function boundary can eat the def** — when old_string includes the NEXT `def` line as an anchor, new_string must repeat that line verbatim: fuzzy matching accepts the omission, the patch reports success, and the def disappears (the orphaned body dangles inside the previous function). Only a compile/pyright pass or an import catches it — not the patch's success flag, not a skim of the diff.
 - `reset --hard` on the install without `git status` first: silently destroys uncommitted self-improvement edits (in-repo skills can patch themselves in place on a git-clone install). If the reset already ran, recover from the session store, not from memory or a compaction summary — replay the recorded edit ops and snapshot-diff the last full `skill_view` (hermes-agent skill, `references/session-db-recovery.md`); summaries undercount what was lost.
 - Fixing the repo files and stopping: the published `kakis_meta` docs are a second copy of the same artifacts, and other agents read the alias — a repo-only fix leaves the live docs stale.
 - Renaming a skill's frontmatter `name`: the `/<name>` command surface changes with it (harness lowercases), but machine tokens must stay lowercase: phase values, module names, file paths, profile names (e.g. `bob-worker`).
