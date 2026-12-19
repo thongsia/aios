@@ -1,7 +1,7 @@
 ---
 name: Dory
 description: "Use for iterative plan-review cycles until saturation."
-version: 1.1.5
+version: 1.2.0
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -34,9 +34,10 @@ Three roles, one orchestrator:
 
 | Role | Who | How |
 |------|-----|-----|
-| **Orchestrator** | This agent | Runs the loop, delegates tasks, checks saturation |
+| **Orchestrator** | This agent | Runs the loop, delegates tasks, applies the saturation decision |
 | **Subplanner** | Leaf subagent | Generates a plan from the current prompt (fresh run) |
 | **Subreviewer** | Leaf subagent | Reviews the plan, produces an improved prompt |
+| **Bailey** | Leaf one-shot judge (`Bailey` skill; separate model lineage on llama-11435) | Codes the prompt against the persistent codebook and judges theoretical saturation with a demonstrated audit trail (Step 3) |
 
 The subplanner always starts from scratch — it never sees previous plans. This is intentional: if the prompt cannot produce a correct plan on its own, the prompt is not good enough. The subreviewer's job is to find what the subplanner missed and tighten the prompt.
 
@@ -167,9 +168,28 @@ OUTPUT FORMAT for review file:
 [Brief explanation of key decisions]
 ```
 
-#### Step 3 — Check Theoretical Saturation
+#### Step 3 — Check Theoretical Saturation (Bailey)
 
-Read `~/workspace/<TASK_FOLDER>/prompt_N.txt`.
+The saturation judgment is delegated to **Bailey** (see the `Bailey` skill) — a fresh-context leaf judge that codes the prompt against a persistent codebook (categories, properties/dimensions, negative cases) and emits a *demonstrated* verdict. The orchestrator never judges saturation itself in `binding` mode.
+
+Mode: `saturation_mode` from the orchestrator's state (Kakis: `kakis_state.json.saturation_mode`) or env `BAILEY_MODE`; default **`shadow`** (Bailey records; legacy rules decide).
+
+1. Dispatch Bailey for this iteration (the wrapper runs the metrics prepass, validates the verdict contract, and auto-logs the `dory_saturation` call record when `--run-workspace` is given):
+   ```
+   python3 ~/.hermes/skills/aios/bailey/scripts/bailey_dispatch.py \
+       --task-folder ~/workspace/<TASK_FOLDER> --iteration N \
+       [--run-workspace <RUN_WS>] [--mode <shadow|binding>]
+   ```
+   Exit 0 = valid `saturation_N.json` written; exit 2 = Bailey unavailable → use the legacy inline check below for this iteration and append the reason to `<TASK_FOLDER>/bailey_fallback.log`. Bailey is best-effort: it must never block the loop.
+2. **binding**: Bailey's `continue` is binding; `saturate` is accepted only via the wrapper's contract validation (thin/orphan/volatile empty, negative cases passed, criteria declared, quote evidence). The orchestrator may only override toward continue (log it). `suggest_self_improve` is advisory — never auto-trigger the Self-Improvement Loop below N=10; surface it verbatim (Kakis surfaces it at Gate 1).
+3. **shadow**: the legacy inline rules below decide; Bailey's verdict stands as calibration data.
+4. **Theoretical sampling (both modes):** when the latest `saturation_N.json` carries a `sampling_directive`, the Step 2 dispatch for iteration N+1 MUST include a `SATURATION PROBE` block carrying at least one named probe, appended to the reviewer context:
+   ```
+   SATURATION PROBE (from Bailey, iteration N): <probe — name the thin category,
+   untested relationship, or failed negative case to actively explore this round>
+   ```
+
+5. **Legacy inline check** (fallback + shadow decider): read `~/workspace/<TASK_FOLDER>/prompt_N.txt`.
 
 - If `N == 1`: always continue
 - If `N > 1`:
@@ -187,6 +207,7 @@ Read `~/workspace/<TASK_FOLDER>/prompt_N.txt`.
 - **Not saturated**: set `current_prompt` to the new prompt, increment N, repeat from Step 1
 - **Saturated**: go to Final Output
 - **N >= 10 (limit reached)**: go to Self-Improvement Loop
+- **binding mode**: Bailey's decision supplies "saturated / not saturated"; the N >= 10 backstop is independent of Bailey.
 
 ### Self-Improvement Loop
 
@@ -225,7 +246,7 @@ DIAGNOSIS QUESTIONS — answer each one:
 
 4. SEVERITY GATE FAILURE: After iteration 3, should the subreviewer have only reported Critical/High findings? If it kept reporting Low-severity issues, that is the reviewer's fault — the skill should enforce the gate more strictly.
 
-5. SATURATION CHECK FAILURE: Was the saturation check too aggressive (stopping early on operational details that were actually structural) or too lenient (continuing when the prompt had genuinely converged)?
+5. SATURATION CHECK FAILURE: Was the saturation check too aggressive (stopping early on operational details that were actually structural) or too lenient (continuing when the prompt had genuinely converged)? If `saturation_*.json` / `codebook_*.json` files and `dory_saturation` call records exist for this run, they are your PRIMARY evidence for this question — read them before speculating.
 
 6. TASK COMPLEXITY: Is this genuinely a task that requires more than 10 iterations, or does the prompt architecture need a fundamental change (e.g., the task needs to be decomposed into sub-tasks)?
 
@@ -345,6 +366,9 @@ MEDIA:~/workspace/<TASK_FOLDER>/final_prompt.md"
 - [ ] Subreviewer receives previous review summary for regression checking
 - [ ] Saturation check uses delta significance, not full-text comparison
 - [ ] Operational-only iterations trigger early saturation
+- [ ] Bailey dispatched at Step 3 every iteration (mode defaults to shadow); every exit-2 fallback logged to `bailey_fallback.log`
+- [ ] Reviewer dispatch for N+1 carries the SATURATION PROBE block whenever `saturation_N.json` has a `sampling_directive`
+- [ ] `saturation_N.json` / `saturation_N.txt` / `codebook_N.json` present in the task folder for every iteration (Bailey-failed iterations excepted, with fallback log)
 - [ ] Final output presents both final prompt and final plan
 - [ ] Maximum 10 iterations enforced
 - [ ] Self-Improvement Loop triggers at N >= 10 (Sub-Analyst dispatched, skill patched, task restarted)

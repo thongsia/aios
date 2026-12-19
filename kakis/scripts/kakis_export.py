@@ -172,6 +172,8 @@ def classify(rel_path, state_phase="unknown"):
             return "prompt" if dory_n.group(1) == "prompt" else "plan", "dory", "dory_planner"
         if dory_n and dory_n.group(1) == "review":
             return "review", "dory", "dory_reviewer"
+        if re.match(r"^(saturation|codebook|metrics)_\d+\.(json|txt)$", name):
+            return "saturation", "dory", "dory_saturation"
         if name == "dory_brief.md":
             return "brief", "dory", "compress"
         return "other", "dory", "other"
