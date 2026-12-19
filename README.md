@@ -15,7 +15,7 @@ the agent picks them up.
 | [`Kakis`](kakis/) | 0.8.3 | The orchestrator: User (goals) → Igor → Dory (prompt) → Bob (plan) → Execute, with three Telegram decision gates. User supplies a goal, Kakis does the rest. [diagram](kakis/kakis.png) |
 | [`Igor`](igor/) | 1.0.4 | Feasibility research assistant: a single research subagent produces a GO / RISKY / NO-GO verdict. Particular emphasis on data availability and skills recall (WIP). |
 | [`Dory`](dory/) | 1.2.0 | Iterative plan-review loop (subplanner ↔ subreviewer) until theoretical saturation is reached; the saturation judgment is delegated to Bailey (shadow or binding) with theoretical-sampling directives. Outputs a final prompt as high-level specs. [diagram](dory/dory.png) |
-| [`Bailey`](bailey/) | 0.1.0 | Saturation judge (grounded theory): a fresh-context leaf on a separate model lineage codes the prompt against a persistent codebook (categories, properties/dimensions, negative cases) and decides continue/saturate with a demonstrated audit trail. Dispatched by Dory Step 3. |
+| [`Bailey`](bailey/) | 0.1.1 | Saturation judge (grounded theory): a fresh-context leaf on a separate model lineage codes the prompt against a persistent codebook (categories, properties/dimensions, negative cases) and decides continue/saturate with a demonstrated audit trail. Dispatched by Dory Step 3. [design process](bailey/references/design-process.md) |
 | [`Bob`](bob/) | 1.2.1 | Fan-out/fan-in: dispatch a prompt (specs) to multiple AI agents to produce individual plans, evaluates them, then synthesize a best-of-breed plan. Not simply merge, but pick the best and augment with the rest. [diagram](bob/bob.png) |
 
 ### Supporting skills
@@ -117,6 +117,13 @@ convention is the guardrail).
 
 ```
 aios/
+├── bailey/               grounded-theory saturation judge for Dory
+│   ├── references/       bailey-protocol.md (judge procedure + verdict contract),
+│   │                     design-process.md (how the design was derived, the
+│   │                     10-run bake-off, promotion bar)
+│   └── scripts/          saturation_metrics.py (deterministic prepass),
+│                         bailey_dispatch.py (one-shot judge + contract
+│                         validation + call log), tests
 ├── bob/                  fan-out/fan-in synthesis
 │   ├── references/       harness_specs.md (per-harness CLI documentation)
 │   └── scripts/          bob_dispatch.py, adapters/, normalizer, scorer, synthesizer

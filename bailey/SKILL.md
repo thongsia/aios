@@ -1,7 +1,7 @@
 ---
 name: Bailey
 description: "Judge theoretical saturation (grounded theory) for the Dory loop; shadow or binding."
-version: 0.1.0
+version: 0.1.1
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -13,7 +13,7 @@ metadata:
 
 # Bailey — Saturation Judge
 
-Dory's loop delegates the "theoretical saturation" check to Bailey: a fresh-context leaf judge that codes `prompt_N` against a persistent codebook (categories, properties/dimensions, negative cases) and decides `continue | saturate` with a *demonstrated* audit trail — the grounded-theory stopping standard, not a line-count heuristic. Design and bake-off: `~/.hermes/designs/bailey-saturation-agent-design.md` (v0.3, §8).
+Dory's loop delegates the "theoretical saturation" check to Bailey: a fresh-context leaf judge that codes `prompt_N` against a persistent codebook (categories, properties/dimensions, negative cases) and decides `continue | saturate` with a *demonstrated* audit trail — the grounded-theory stopping standard, not a line-count heuristic. Design derivation, the 10-run bake-off, and the promotion bar: `references/design-process.md`; judge procedure and verdict contract: `references/bailey-protocol.md`.
 
 ## When used
 
