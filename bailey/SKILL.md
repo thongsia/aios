@@ -1,7 +1,7 @@
 ---
 name: Bailey
 description: "Judge theoretical saturation (grounded theory) for the Dory loop; shadow or binding."
-version: 0.1.1
+version: 0.1.2
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -58,3 +58,5 @@ When the latest `saturation_N.json` carries a `sampling_directive`, the next rev
 - **Bailey unavailable ≠ stuck** — fall back, log, continue; never retry beyond the wrapper's 2 attempts.
 - **The model id on llama-11435 can drift** — the served id is whatever `/v1/models` returns (currently `Qwen3.8-27B`); `--model` overrides. A 404 model error means drift, not downtime.
 - **Saturation verdicts are judgments** — the shadow-mode agreement data (calls.jsonl + saturation artifacts) is the calibration source; the Gate-1 human critique is the free ground-truth label (Kakis records `post_saturation_miss`).
+- **Changing a script: mocked suite + one live smoke** — run `scripts/test_bailey_dispatch.py` (subprocess fully mocked, zero LLM calls) before any push, then one live dispatch on a copy of a real Dory task folder (`prompt/review/plan_*` up to iteration N into scratch); run the smoke as a background process with notify — budget about 10 min/iteration on the local 27B (tool-loop dominated), so slow completion is normal, never re-run a still-running dispatch.
+- **Offline bake-off numbers are an upper bound** — single-shot replay self-reports overstate pre-naming rates; only live shadow-mode data (dory_saturation records vs post-Gate-1 misses) counts as calibration. Report both to the owner when recommending binding mode (design-process.md §5-§6).
