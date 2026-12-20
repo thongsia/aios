@@ -12,7 +12,7 @@ the agent picks them up.
 
 | Skill | Version | What it does |
 |---|---|---|
-| [`Kakis`](kakis/) | 0.8.3 | The orchestrator: User (goals) → Igor → Dory (prompt) → Bob (plan) → Execute, with three Telegram decision gates. User supplies a goal, Kakis does the rest. [diagram](kakis/kakis.png) |
+| [`Kakis`](kakis/) | 0.8.4 | The orchestrator: User (goals) → Igor → Dory (prompt) → Bob (plan) → Execute, with three Telegram decision gates. User supplies a goal, Kakis does the rest. [diagram](kakis/kakis.png) |
 | [`Igor`](igor/) | 1.0.4 | Feasibility research assistant: a single research subagent produces a GO / RISKY / NO-GO verdict. Particular emphasis on data availability and skills recall (WIP). |
 | [`Dory`](dory/) | 1.2.0 | Iterative plan-review loop (subplanner ↔ subreviewer) until theoretical saturation is reached; the saturation judgment is delegated to Bailey (shadow or binding) with theoretical-sampling directives. Outputs a final prompt as high-level specs. [diagram](dory/dory.png) |
 | [`Bailey`](bailey/) | 0.1.2 | Saturation judge (grounded theory): a fresh-context leaf on a separate model lineage codes the prompt against a persistent codebook (categories, properties/dimensions, negative cases) and decides continue/saturate with a demonstrated audit trail. Dispatched by Dory Step 3. [design process](bailey/references/design-process.md) |

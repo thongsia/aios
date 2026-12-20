@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """Gate poller for Kakis workflow — checks for pending gates and auto-proceeds after timeout.
 
-Runs as a cron job (no_agent=True) every 10 minutes.
+Runs as an agent cron job (no_agent=False) every 10 minutes; the tick runs
+`check` and, on auto-proceed, schedules a separate one-shot resume job
+(two-stage contract — see kakis SKILL.md Gate 1/2 step 2). The tick never
+continues the pipeline in-turn and never removes its own job.
+
 Auto-proceeds a gate if it has been waiting for GATE_TIMEOUT_SECONDS (default 3600).
-On decision, writes a .decided sentinel so subsequent runs exit silently.
+On decision, writes a per-gate .gate_decided_<gate> sentinel plus a
+.resume_pending_<gate> marker (the durable record that a resume is owed)
+so subsequent runs exit silently.
 
-Usage as cron script:
-    python3 gate_poller.py --workspace /path/to/run
-
-Usage standalone:
+Usage:
+    python3 gate_poller.py check --workspace /path/to/run
     python3 gate_poller.py scan  (scan all kakis-runs)
 """
 
@@ -54,8 +58,25 @@ def decided_path(workspace: str, gate: str) -> str:
     return os.path.join(workspace, f".gate_decided_{gate}")
 
 
+def resume_pending_path(workspace: str, gate: str) -> str:
+    """Resume-debt marker written alongside the per-gate sentinel. The
+    resume job claims it by atomic rename; a marker with no resume job in
+    scheduled/enabled state means the advance happened but no resume was
+    scheduled (see kakis/references/stuck-run-diagnosis.md)."""
+    return os.path.join(workspace, f".resume_pending_{gate}")
+
+
+def write_atomic(path: str, text: str) -> None:
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.rename(tmp, path)
+
+
 def auto_proceed(workspace: str, state: dict) -> None:
-    """Auto-proceed the current gate: update state, write sentinel, log."""
+    """Auto-proceed the current gate: update state, write sentinel +
+    resume-debt marker, log. Dispatches nothing — continuation is a
+    separate one-shot resume job scheduled by the poller tick."""
     gate_label = state.get("gate", "unknown")
     ts = datetime.now(timezone.utc).isoformat()
 
@@ -75,9 +96,11 @@ def auto_proceed(workspace: str, state: dict) -> None:
 
     save_state(workspace, state)
 
-    # Write per-gate sentinel so cron stops polling this gate
-    with open(decided_path(workspace, gate_label), "w") as f:
-        f.write(f"auto_proceed at {ts}\n")
+    # Write per-gate sentinel so cron stops polling this gate, plus the
+    # resume-debt marker the tick's resume job claims (see SKILL.md).
+    write_atomic(decided_path(workspace, gate_label), f"auto_proceed at {ts}\n")
+    write_atomic(resume_pending_path(workspace, gate_label),
+                 f"auto_proceed at {ts}\nphase={state['phase']}\n")
 
     print(f"AUTO-PROCEED: {workspace} gate={gate_label} -> phase={state['phase']}")
 
