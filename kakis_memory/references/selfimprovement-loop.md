@@ -11,7 +11,7 @@ The loop turns Kakis run history into skillset fixes. One doc per night in `kaki
 
 ## Windowing (the watermark chain)
 
-- Each note carries `watermark` = the max `updated_at` seen across ALL `kakis_runs` at analysis time (queried separately — not derived from the analyzed runs only).
+- Each note carries `watermark` = the max `updated_at` seen across ALL `kakis_runs` at analysis time (queried separately — not derived from the analyzed runs only). Advancing the watermark past an in-progress run is safe: its completion bumps `updated_at`, so the next window still captures it.
 - Next run analyzes `kakis_runs` with `updated_at > watermark`, capped at 14 days back. First run (no notes yet): the 3 most recently updated runs.
 - Doc id `nightly-<YYYYMMDD>` (local +08); a same-day manual fire writes `nightly-<YYYYMMDD>-<HHMM>`.
 - Idle-night rule (matches the job prompt, which is authoritative): skip writing a doc ONLY when there is no previous note AND no run was updated in the window AND no fix was applied. An idle night with a previous note present still writes a doc (empty `runs_analyzed`, watermark unchanged), so a later run update is still captured.
@@ -29,6 +29,9 @@ The loop turns Kakis run history into skillset fixes. One doc per night in `kaki
 
 ## Operations
 
+- **Reading the job prompt**: cronjob `list` shows only a preview. The full prompt lives in `~/.hermes/profiles/<profile>/cron/jobs.json` (parse it by job id) — read it there before reconciling any doc against the contract.
+- **Pending recommendations**: re-verify each against the repo at HEAD before carrying it forward — a commit may have landed between nights and already resolved it in code. Mark those `RESOLVED in code (unverified in a run)` and say what run would verify them; only genuinely open items carry forward verbatim.
+- **Idle/manual pass with no finished runs**: run a quick health audit first (exporter tests, README/frontmatter version match, harness binaries, env keys, endpoints) and fix only clear, evidenced defects — an empty window is not a reason to skip the check, and not a reason to invent findings.
 - **Manual fire**: cronjob `run` on the job id — same prompt, same contract; the report re-enters the conversation when done.
 - **Adjust scope/policy**: edit the job's prompt via cronjob `update` — the prompt IS the full contract; keep its HARD RULES block (read-only indices, fix criteria, never-touch list) intact when editing.
 - **Missed night**: catch-up runs once on return; the watermark logic absorbs the gap (14-day cap).
