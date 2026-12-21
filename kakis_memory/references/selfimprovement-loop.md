@@ -4,7 +4,8 @@ The loop turns Kakis run history into skillset fixes. One doc per night in `kaki
 
 ## Identity
 
-- Cron job `kakis-selfimprovement-nightly` (id `b9138fac8663`): agent job (reasoning, not a script), `0 1 * * *` Asia/Singapore, loads skills kakis_memory + aios-repo-maintenance, delivers its report to the creating chat.
+- Owner profile: `felix` (migrated from `moriarty` 2026-12-21; Moriarty is critique-only and has no cron jobs).
+- Cron job `kakis-selfimprovement-nightly` (id `d2edc5ff51c5`, Felix profile): agent job (reasoning, not a script), `0 1 * * *` Asia/Singapore, loads skills kakis_memory + aios-repo-maintenance, delivers its report via Felix's Telegram bot to chat `1146139317` (`telegram:1146139317`).
 - Reads: `kakis_runs` / `kakis_artifacts` / `kakis_calls` / `kakis_meta` + previous notes. Writes: `kakis_selfimprovement` ONLY.
 - Fixes land as aios repo commits via the aios-repo-maintenance workflow (commit AND push, every install re-synced, `kakis_meta` republished when schema/cookbook changes).
 
