@@ -14,7 +14,7 @@ The loop turns Kakis run history into skillset fixes. One doc per night in `kaki
 - Each note carries `watermark` = the max `updated_at` seen across ALL `kakis_runs` at analysis time (queried separately — not derived from the analyzed runs only).
 - Next run analyzes `kakis_runs` with `updated_at > watermark`, capped at 14 days back. First run (no notes yet): the 3 most recently updated runs.
 - Doc id `nightly-<YYYYMMDD>` (local +08); a same-day manual fire writes `nightly-<YYYYMMDD>-<HHMM>`.
-- An idle night (no run updated since the watermark, no fix) writes NO doc — the watermark is unchanged, so a later run update is still captured.
+- Idle-night rule (matches the job prompt, which is authoritative): skip writing a doc ONLY when there is no previous note AND no run was updated in the window AND no fix was applied. An idle night with a previous note present still writes a doc (empty `runs_analyzed`, watermark unchanged), so a later run update is still captured.
 
 ## What it fixes (and what it never does)
 
