@@ -1,7 +1,7 @@
 ---
 name: aios-repo-maintenance
 description: "Maintain the aios skillset repo: fixes, sync, republish."
-version: 0.2.9
+version: 0.2.10
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -60,6 +60,7 @@ When a new durable index joins the mirror, keep every copy consistent in one pas
 ## Pitfalls
 
 - **A patch that anchors on a function boundary can eat the def** — when old_string includes the NEXT `def` line as an anchor, new_string must repeat that line verbatim: fuzzy matching accepts the omission, the patch reports success, and the def disappears (the orphaned body dangles inside the previous function). Only a compile/pyright pass or an import catches it — not the patch's success flag, not a skim of the diff.
+- **A patch whose old_string spans several list items can drop the intervening items** — same fuzzy-accept mechanism in prose: if new_string omits bullets between the anchors, the patch reports success and the bullets are gone. Anchor on one item at a time and read the returned diff before issuing the next patch.
 - `reset --hard` on the install without `git status` first: silently destroys uncommitted self-improvement edits (in-repo skills can patch themselves in place on a git-clone install). If the reset already ran, recover from the session store, not from memory or a compaction summary — replay the recorded edit ops and snapshot-diff the last full `skill_view` (hermes-agent skill, `references/session-db-recovery.md`); summaries undercount what was lost.
 - Fixing the repo files and stopping: the published `kakis_meta` docs are a second copy of the same artifacts, and other agents read the alias — a repo-only fix leaves the live docs stale.
 - **Docs that link outside the repo** — a SKILL.md or `references/` file citing a path outside the clone (e.g. a design doc under `~/.hermes/designs/`) breaks the stand-alone rule: a fresh clone cannot resolve it. When asked to 'capture' a design or process in the repo, move the content into `references/<topic>.md`, make it self-contained (explains its own context; labelled tables referenced from text; no tildes), and replace the external pointer with a relative link.
