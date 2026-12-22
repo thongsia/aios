@@ -23,7 +23,7 @@ the agent picks them up.
 | Skill | Version | What it does |
 |---|---|---|
 | [`Billy`](billy/) | 1.4.0 | Study publisher: uploads the most recent completed Kakis run to a new private GitHub repo, following common sense conventions, e.g. common structure, layman lingo, labelled tables and figures etc. |
-| [`kakis_memory`](kakis_memory/) | 1.1.7 | Access protocol for the OpenSearch mirror — how any other agent discovers and queries Kakis history and the nightly self-improvement notes |
+| [`kakis_memory`](kakis_memory/) | 1.1.8 | Access protocol for the OpenSearch mirror — how any other agent discovers and queries Kakis history and the nightly self-improvement notes |
 | [`prompt-writing`](prompt-writing/) | 1.0.1 | Production-grade prompt writing patterns (Anthropic canonical style), used to write an improved prompt to Dory for her next iteration. |
 | [`aios-repo-maintenance`](aios-repo-maintenance/) | 0.2.11 | Maintains the skillset itself: apply fixes and keep the repo, live install, and published kakis_meta docs in sync. |
 
