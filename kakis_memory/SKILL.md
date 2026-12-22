@@ -1,7 +1,7 @@
 ---
 name: kakis_memory
 description: "Use when any agent needs past Kakis pipeline runs or plans."
-version: 1.1.8
+version: 1.1.9
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -36,7 +36,7 @@ Fresher than the mirror for in-flight and just-finished runs:
 
 - `feasibility.md` — the Gate-0 memo (the document under review).
 - `kakis_state.json` — goal, gate state, `verified_facts` (the claim registry), `prior_run.deliverables` (path to the prior run's workspace: `cache/` per-source caches, `scripts/`, `dataset/`, `report/`), `igor_transcript`.
-- `calls.jsonl` — call trace; `result_summary_head` carries each researcher's conclusion.
+- `calls.jsonl` — call trace; `result_summary` carries each call's conclusion (mirrored `kakis_calls` docs use the same field — there is no `*_head` variant).
 - `data/` — run inputs and feed/window snapshots (prior-run copies under `data/prior/`).
 
 The workspace holds the very inputs a memo cites — re-derive its claims from disk before probing the network.
@@ -89,6 +89,7 @@ Full copy-pasteable recipes: `kakis_meta` doc `query-cookbook` (or `~/.hermes/sk
 - **No auth means no permission errors either.** A missing-index error is a versioned name or typo, not a wall — re-discover via aliases. (Writes: see the Endpoint write policy — two named writers, everyone else read-only.)
 - **content can be absent** by design (files > 512KiB or binary). Fall back to `head` + `original_path` (local canonical copy; reachable if you run on this host).
 - **Reconstructed calls** (legacy runs, or live records the exporter could not read) carry `reconstructed` in `notes`; they are filename-inferred, less precise than live `calls.jsonl` records.
+- **One field per `term` query.** Multi-field filters (e.g. run_id + module) go in `bool.filter` as separate `term` clauses — packing two fields into one `term` object returns 400.
 - **Legacy timestamps**: pre-2026-10-14 naive timestamps are assumed +08:00 local.
 - **This mirror lags the pipeline by one export** (exports run at each Kakis phase transition + after the final notification). For an in-flight run, the local run workspace under `~/.hermes/kakis-runs/` is fresher.
 - **Pending recommendations are carried forward verbatim.** A `pending_recommendations` entry repeated across nightly docs is one item ageing, not independent corroboration — trace it to the first doc where it appears and read that doc's `findings[]` for the evidence; a `recurring: true` flag on a finding from the same run is the same incident observed twice, not two incidents. Conversely, 'still open, unchanged since <date>' means no new run has tested the fix, not that the fix was re-evaluated.
