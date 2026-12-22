@@ -1,146 +1,165 @@
 ---
 name: prompt-writing
-description: "Write production-grade prompts using Anthropic's canonical prompt engineering patterns from Claude Code docs and platform best practices."
-version: 1.0.1
+description: "Write production-grade prompts from evidence-stamped universal rules; a living skill that captures session lessons and hones itself through a capture-queue-drain learning loop."
+version: 2.0.0
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
 metadata:
   hermes:
-    tags: [prompt-engineering, writing, claude, anthropic]
+    tags: [prompt-engineering, writing, evidence-stamped, self-improving]
 ---
 
 # Prompt Writing
 
-Write effective prompts that produce high-quality, consistent output from Claude and other LLMs. This skill codifies patterns from Anthropic's Prompt Library, Common Workflows, Best Practices, and Prompting Best Practices.
+Rules that hold across model vendors and generations, each stamped with its
+evidence. Depth (technique catalogue, pitfall patterns, vendor-specific
+conventions, per-source harvests) lives in `references/`; this file carries
+only universal, earned rules and pointers. This is a living skill: every real
+prompt-writing session ends by capturing a lesson or explicitly stating
+"nothing learned this session" (see Workflow step 8).
 
-## Core prompt structure
+## How to read the evidence
 
-Every effective prompt contains these elements, in this order:
+- A stamp is an allow-listed source URL followed by `· accessed` and its
+  access date; field-derived claims instead stamp a `run:` or session
+  reference plus the date.
+- A universal rule here is supported by **two independent registrable
+  domains or one academic basis**; vendor-specific guidance lives only in the
+  dated `references/vendor-annex.md`, and churn-prone detail only in dated
+  `references/harvest/` notes.
+- Rule prose carries no vendor or model names; citation URLs in stamps are
+  exempt. Do-not-cite: one 2023 arXiv paper the run's researcher flagged as
+  unrelated must never be cited — its literal ID lives only in
+  `scripts/check_skill.py`; see the token-free note in the allow-list.
 
-1. **Role** — One sentence that sets persona and expertise level. Example: "You are a senior Python developer specializing in async I/O."
-2. **Context** — Background information, constraints, and references. What the model should know before acting.
-3. **Task** — Clear, specific instruction describing the outcome, not the steps.
-4. **Verification** — How the model should check its own work (tests, validation, comparison).
-5. **Output format** — Structure, length, audience, or format the response should follow.
+## Universal rules
 
-## Key patterns
+### R1 — Anatomy: goal, reference, constraint, verification, output format
 
-### Describe the outcome, not the steps
+Every prompt names, in this order: the goal (the directive), what to align to
+(files, examples, prior artifacts), the constraints, how the result will be
+verified, and the exact output format. Elements you omit, the model invents.
+[https://arxiv.org/abs/2406.06608 · accessed 2026-12-22] · [https://platform.openai.com/docs/guides/prompt-engineering · accessed 2026-12-22]
 
-Say what you want and let the model find the files. The prompt below works without naming a single file path:
+### R2 — Describe the outcome, not the steps
 
-```
-add rate limiting to the public API and make sure existing tests still pass
-```
+Say what the finished result is and which decisions the model may make
+itself; let it find its own paths. `add rate limiting to the public API and
+make sure existing tests still pass` works without naming a single file.
+[https://code.claude.com/docs/en/prompt-library · accessed 2026-12-22] · [https://platform.openai.com/docs/guides/prompt-engineering · accessed 2026-12-22]
 
-### Give it a way to check its own work
+### R3 — Give it a way to check its own work
 
-Ask for run, test, compare, or verify in the same prompt so the model iterates instead of stopping after one attempt:
+Ask for run, test, compare, or verify in the same prompt against a named
+artifact, so the model iterates instead of asserting success. The check must
+be a different operation than the generation (see pitfalls P3/P9), never a
+request to "double-check".
+[https://code.claude.com/docs/en/prompt-library · accessed 2026-12-22] · [https://platform.openai.com/docs/guides/prompt-engineering · accessed 2026-12-22]
 
-```
-write the migration, run it against the dev database, and confirm the schema matches
-```
+### R4 — Point at a reference
 
-### Point at a reference
+Name an existing file, test, pattern, or earlier output to match so the result
+is consistent with what already exists; a named reference replaces a page of
+description.
+[https://code.claude.com/docs/en/prompt-library · accessed 2026-12-22] · [https://platform.openai.com/docs/guides/prompt-engineering · accessed 2026-12-22]
 
-Name an existing file, test, or pattern to match so the output is consistent with what already exists:
+### R5 — Give it the artifact, not a description
 
-```
-add a settings page that follows the same layout as the profile page
-```
+Paste or attach the primary source — error text, log, screenshot, diff, spec —
+instead of your memory of it; the model reads the source rather than your
+paraphrase.
+[https://code.claude.com/docs/en/prompt-library · accessed 2026-12-22] · [https://platform.openai.com/docs/guides/prompt-engineering · accessed 2026-12-22] · [https://ai.google.dev/gemini-api/docs/prompting-strategies · accessed 2026-12-22]
 
-### State the measurable target
+### R6 — Steer shape with few-shot examples
 
-When the goal is performance or coverage, give the metric and threshold so completion is unambiguous:
+When format, tone, or structure must be exact, show 2–3 diverse input/output
+examples written in exactly the wanted output format; consistent formatting
+across examples beats piling on more of them.
+[https://platform.openai.com/docs/guides/prompt-engineering · accessed 2026-12-22] · [https://ai.google.dev/gemini-api/docs/prompting-strategies · accessed 2026-12-22] · [https://arxiv.org/abs/2406.06608 · accessed 2026-12-22]
 
-```
-get the bundle size under 200KB and show me what you removed
-```
+### R7 — Say how you want the answer
 
-### Give it the artifact
+Name the format, length, and audience of the reply so it fits how the output
+gets used; parsing or publishing consumers need this, not taste.
+[https://code.claude.com/docs/en/prompt-library · accessed 2026-12-22] · [https://ai.google.dev/gemini-api/docs/prompting-strategies · accessed 2026-12-22]
 
-Paste errors, logs, screenshots, and plan output directly in the prompt. The model reads the source instead of a description of it:
+### R8 — Be clear, direct, and specific
 
-```
-why is the build failing? @build.log
-```
+State the intent, symptom, and what "done" looks like explicitly; if you want
+more than the literal task, ask for it rather than hoping it is inferred.
+Ambiguity is decided by the model, not by you.
+[https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices · accessed 2026-12-22] · [https://ai.google.dev/gemini-api/docs/prompting-strategies · accessed 2026-12-22]
 
-### Say how you want the answer
+### R9 — Decompose: one outcome per prompt
 
-Name the format, length, or audience so the explanation fits how you'll use it:
+Complex work becomes a chain of single-outcome prompts (plan, then execute,
+then verify) instead of one kitchen-sink prompt; sequencing keeps each check
+meaningful.
+[https://ai.google.dev/gemini-api/docs/prompting-strategies · accessed 2026-12-22] · [https://arxiv.org/abs/2406.06608 · accessed 2026-12-22]
 
-```
-explain how the payment retry logic works as an HTML page with a diagram
-```
+### R10 — Ground answers in quotes
 
-## Advanced techniques
+For source-based work, require quotes from the material first, then the
+answer derived from those quotes; "not found in the sources" is an allowed
+output. This is the cheap hallucination brake on long inputs.
+[https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices · accessed 2026-12-22] · [https://ai.google.dev/gemini-api/docs/prompting-strategies · accessed 2026-12-22]
 
-### XML structure for complex prompts
+### R11 — Persona in one sentence
 
-Wrap multi-part instructions in XML tags. The model parses structured prompts more reliably than plain text:
+A one- or two-sentence role/persona focuses behavior and style; long biographies
+add tokens, not capability.
+[https://arxiv.org/abs/2406.06608 · accessed 2026-12-22] · [https://platform.openai.com/docs/guides/prompt-engineering · accessed 2026-12-22]
 
-```xml
-<instructions>
-  Write a test for the notification service.
-</instructions>
-<context>
-  The service sends push notifications and handles retry logic.
-</context>
-<reference>
-  See tests/test_email_service.py for the pattern to follow.
-</reference>
-```
+### R12 — Measure before you claim
 
-### Role setting in system prompts
+Before tuning, define success criteria and a way to test against them
+empirically; after changing a prompt, run the tests/evals that cover it.
+Prompt changes ship with the same fixture-and-eval discipline as code.
+[https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/overview · accessed 2026-12-22] · [https://platform.openai.com/docs/guides/prompt-engineering · accessed 2026-12-22]
 
-Even a single sentence focuses behavior and tone:
+## Anti-patterns (quick check)
 
-```
-You are a senior security engineer reviewing code for vulnerabilities.
-```
-
-### Few-shot examples
-
-When you need a specific format, provide 2-3 examples of the desired input/output pair. This is one of the most reliable ways to steer format, tone, and structure.
-
-### Long context
-
-When working with large inputs, put long documents at the top of the prompt above your query and instructions. Ground responses in quotes from the source material.
-
-### Default to action
-
-For agentic tasks, explicitly tell the model to implement rather than just suggest:
-
-```xml
-<default_to_action>
-By default, implement changes rather than only suggesting them. If the user's intent is unclear, infer the most useful likely action and proceed.
-</default_to_action>
-```
-
-## Prompt anti-patterns to avoid
-
-- **Kitchen sink** — Don't cram unrelated tasks into one prompt. Use separate prompts or subagents.
-- **Vague instructions** — "Fix the login bug" is worse than "Users report login fails after session timeout. Check token refresh in src/auth/, write a failing test, then fix it."
-- **Over-specification** — Don't micromanage steps when the model can figure out the path.
-- **Missing verification** — Always include a way to validate the result.
+Kitchen sink · vague directive · missing check · over-steering · second-hand
+context · format silence · unmeasured done · hopeful constraint · self-review
+blindness · stale authority · hallucinated grounding · example drift — full
+pattern entries with corrective positive requirements in
+`references/pitfalls.md`.
 
 ## Workflow for writing prompts
 
-When writing a prompt for a task:
+1. Write the **anatomy** (R1): goal, reference, constraint, verification,
+   output format.
+2. Attach the **artifacts** (R5) and name the **references** (R4) to match.
+3. Add **examples** only if shape must be exact (R6); keep their format
+   identical (pitfalls P12).
+4. State format, length, audience (R7); make every constraint positive and
+   route never-exceptions to enforced mechanisms (pitfalls P8).
+5. Include an executable **check** (R3) and a measurable target (pitfalls
+   P7); split multi-outcome work (R9).
+6. Run it; if output drifts, diagnose against `references/pitfalls.md`
+   before rewriting prose.
+7. For vendor/platform-specific behavior, consult the dated
+   `references/vendor-annex.md` — and its date.
+8. **Capture the lesson** (mandatory close): run the capture helper with the
+   session/run reference and the lesson, or explicitly state
+   `nothing learned this session`. See `references/learning-loop.md`.
 
-1. Identify the **role** the model should take
-2. Gather relevant **context** (files, error messages, references)
-3. Define the **outcome** clearly and specifically
-4. Add **verification** criteria (tests, checks, comparison)
-5. Specify the **output format** (structure, length, style)
-6. Use XML tags if the prompt has multiple sections
-7. Include examples if the output format needs to be precise
+## Cross-skill principle (verbatim, checker-verified)
 
-## Sources
+Dory's plan-rewrite principle depends on this skill's patterns; the block is
+byte-verified against `references/fixtures/dory_rule9.txt` and must not be
+edited independently.
 
-- Claude Code Prompt Library: https://code.claude.com/docs/en/prompt-library
-- Common Workflows: https://code.claude.com/docs/en/common-workflows
-- Best Practices: https://code.claude.com/docs/en/best-practices
-- Prompting Best Practices: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
-- How Anthropic teams use Claude Code: https://claude.com/blog/how-anthropic-teams-use-claude-code
+<!-- BEGIN DORY-RULE-9 -->
+9. Apply the patterns from the `prompt-writing` skill. When writing the improved prompt, follow these principles: describe the outcome, not the steps; give the agent a way to verify its own work (tests, build, comparison); point at references when possible (existing patterns, examples); state measurable targets for performance/coverage goals; say how the answer should be delivered (format, audience). The improved prompt should follow the anatomy: Goal + Reference + Constraint + Verification + Output format.
+<!-- END DORY-RULE-9 -->
+
+## Depth — where detail lives
+
+- Technique catalogue (taxonomy-named, stamped): `references/techniques.md`
+- Pitfall patterns with corrective requirements: `references/pitfalls.md`
+- Vendor/model/generation-specific, dated: `references/vendor-annex.md`
+- Evidence register (12 rows, owner-tier): `references/source-allowlist.md`
+- Per-source dated findings: `references/harvest/`
+- Self-honing operator contract: `references/learning-loop.md`
