@@ -1,7 +1,7 @@
 ---
 name: kakis_memory
 description: "Use when any agent needs past Kakis pipeline runs or plans."
-version: 1.1.9
+version: 1.2.0
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -43,7 +43,7 @@ The workspace holds the very inputs a memo cites — re-derive its claims from d
 
 ## Self-improvement notes (`kakis_selfimprovement`)
 
-One doc per nightly analysis of recent Kakis runs: findings (failures + root causes, classified and flagged recurring), fixes applied to the aios skillset (with commit SHAs), and pending recommendations for the user. Written only by the nightly self-improvement job — every other agent reads it.
+One doc per nightly analysis of recent Kakis runs: findings (failures + root causes, classified and flagged recurring), fixes applied to the aios skillset (with commit SHAs), and pending recommendations for the user. Written only by the nightly self-improvement job — every other agent reads it. Repo fixes go to the canonical checkout ONLY, through `prompt-writing/scripts/canonical_git.py` writer sequences (the named lock `aios-canonical-git` is acquired inside the helper): never a hand-run `git fetch` / `merge --ff-only` / `commit` / `push` / `reset` on the repo, never a write to a loaded install. Installs re-sync under that same lock after their drift is captured (aios-repo-maintenance, Procedure step 8).
 
 - Doc id: `nightly-<YYYYMMDD>` (local +08 date; `-<HHMM>` suffix on same-day re-runs).
 - Read recent notes: sort `ts` desc. Each doc carries `watermark` (latest run `updated_at` analyzed), so the docs chain into a continuous log — `watermark` is also the cursor a new analysis resumes from.
