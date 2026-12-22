@@ -1,7 +1,7 @@
 ---
 name: Bailey
 description: "Judge theoretical saturation (grounded theory) for the Dory loop; shadow or binding."
-version: 0.1.2
+version: 0.1.3
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]

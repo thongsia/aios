@@ -1,7 +1,7 @@
 ---
 name: Igor
 description: "Use for feasibility research: go/risky/no-go verdict."
-version: 1.0.4
+version: 1.0.5
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -57,7 +57,7 @@ The researcher is a single, isolated subagent. Unlike Dory (which loops a subpla
 
 Call `delegate_task` with the goal and context below. The researcher writes its report to `<workspace>/feasibility.md`. Wait for the subagent to complete before proceeding.
 
-If the goal references a host or service by an internal name (e.g. "my-server"), resolve its access details (ssh user@host:port, relevant credentials) and include them in the researcher context — the subagent does not share your memory or config notes, and a bare name costs it a failed lookup.
+If the goal references a host, service, repo, or local path by an internal name (e.g. "my-server", "the aios repo"), resolve the access details (ssh user@host:port, relevant credentials, absolute paths) and include them in the researcher context — the subagent does not share your memory or config notes, and a bare name costs it a failed lookup. Seed the same context with environment facts the orchestrator has already verified (paths that exist, git remote/branch/clean state, endpoint status, version strings): the researcher then spends its turns verifying unknowns instead of rediscovering knowns.
 
 **Researcher goal:**
 ```

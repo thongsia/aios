@@ -68,7 +68,14 @@ def category_mechanics(prev_codebook, plan_text):
         return None
     cats = []
     plan_sections = re.findall(r"^#{1,3}\s+(.+)$", plan_text or "", re.M)
-    for c in prev_codebook.get("categories", []):
+    raw_cats = prev_codebook.get("categories", [])
+    if isinstance(raw_cats, dict):
+        # judge may emit categories as a mapping name -> data
+        items = [{"name": k, **(v if isinstance(v, dict) else {})}
+                 for k, v in raw_cats.items()]
+    else:
+        items = [c if isinstance(c, dict) else {"name": str(c)} for c in raw_cats]
+    for c in items:
         name = c.get("name", "")
         breadth = sum(1 for s in plan_sections if norm(name) in norm(s)) if plan_sections else None
         cats.append({
