@@ -22,7 +22,7 @@
     "calls: seq is per-run monotonic. Reconstructed calls (legacy runs without calls.jsonl) carry 'reconstructed' in notes. Bob harness calls have variant=<harness name>.",
     "call status: `open` = latest record of a never-closed call (crashed/interrupted run; the closed record with the same seq+module replaces it). bob_harness calls record the normalizer's per-harness status verbatim (ok|partial|failed); `partial` = output produced but degraded (e.g. 0 parsed steps).",
     "calls.jsonl integrity: each line is a single-encoded JSON object. Double-encoded lines (a JSON string containing the record — hand-rolled shell quoting) are recovered by kakis_export.py with a stderr warning; other unparseable lines are skipped and the affected (seq, module) falls back to reconstruction. Append via kakis/scripts/kakis_call_log.py.",
-    "run_doc.gates: per-gate decision/scope note; decided_at is null in v1 (per-gate timestamps not stored in state).",
+    "run_doc.gates: per-gate decision/scope note; decided_at is populated from the per-gate .gate_decided_<gate> sentinel (gate_poller.py auto-proceed record) when present and null otherwise (state stores no per-gate timestamps).",
     "write policy: only kakis_export.py writes these indices. All other agents are read-only."
   ],
   "schemas": {

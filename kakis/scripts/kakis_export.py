@@ -412,7 +412,7 @@ def reconstruct_calls(run_ws: Path, dory_ws, bob_ws, run_id, state):
             "seq": seq, "module": "igor", "variant": None, "iteration": None,
             "input_refs": [], "output_refs": ["feasibility.md"],
             "status": "ok", "goal": (state or {}).get("goal"),
-            "result_summary": f"verdict={state.get('gate0_verdict')}" if (state or {}).get("gate0_verdict") else None,
+            "result_summary": f"verdict={_verdict_of(state)}" if _verdict_of(state) else None,
             "notes": "reconstructed", "started_at": None,
             "ended_at": mtime_iso(run_ws / "feasibility.md"), "source": "reconstructed",
         })
@@ -526,6 +526,33 @@ def parse_gate_decision(value):
     return decision, note
 
 
+def _verdict_of(state):
+    """Feasibility verdict from state: live key first, legacy fallback.
+
+    Live kakis_state.json records the Gate-0 verdict as 'feasibility_verdict';
+    'gate0_verdict' is the legacy key (older fixtures/runs).
+    """
+    return (state or {}).get("feasibility_verdict") or (state or {}).get("gate0_verdict")
+
+
+def _sentinel_gate_info(run_ws: Path, gn: str):
+    """(decision_word, decided_at) from a .gate_decided_<gate> sentinel.
+
+    gate_poller.py records auto-proceeds as 'auto_proceed at <iso-ts>\n' in
+    per-gate sentinels — the only per-gate record of an auto-proceed (state
+    carries a single global gate_auto_proceeded flag). Returns (None, None)
+    when the sentinel is absent or unparseable.
+    """
+    try:
+        text = (run_ws / f".gate_decided_{gn}").read_text().strip()
+    except OSError:
+        return None, None
+    m = re.match(r"^(\w+)\s+at\s+(\S+)", text)
+    if not m:
+        return None, None
+    return m.group(1), m.group(2)
+
+
 def run_doc(run_ws: Path, state, artifact_count, call_count):
     run_id = (state or {}).get("run_id") or run_ws.name
     phase = (state or {}).get("phase", "unknown")
@@ -535,8 +562,20 @@ def run_doc(run_ws: Path, state, artifact_count, call_count):
     bob_art = (state or {}).get("bob_artifacts") or {}
 
     gates = {}
+    gate_decided = (state or {}).get("gate_decided")
+    if not isinstance(gate_decided, dict):
+        gate_decided = {}
     for gn, note_key in (("gate0", "gate0_user_note"), ("gate1", "gate1_scope"), ("gate2", "gate2_scope")):
         decision_raw = (state or {}).get(f"{gn}_decision")
+        decided_at = None
+        if decision_raw is None and gate_decided.get(gn):
+            # orchestrator-recorded manual decision (e.g. 'proceed-manual')
+            decision_raw = gate_decided.get(gn)
+        if decision_raw is None:
+            # per-gate sentinel is gate_poller's record of an auto-proceed
+            sent_dec, decided_at = _sentinel_gate_info(run_ws, gn)
+            if sent_dec:
+                decision_raw = sent_dec
         if decision_raw is None and gn == "gate0":
             # gate0 has no _decision field; infer from phase progression
             if phase in ("gate0",) or (state or {}).get("gate_waiting") and (state or {}).get("gate") == "gate0":
@@ -551,7 +590,7 @@ def run_doc(run_ws: Path, state, artifact_count, call_count):
         if decision or note:
             gates[gn] = {
                 "decision": decision,
-                "decided_at": None,  # per-gate timestamps not stored in state v1
+                "decided_at": decided_at,  # from sentinel content; state v1 stores none
                 "scope_note": note,
                 "auto_proceeded": decision == "auto_proceed",
             }
@@ -576,7 +615,7 @@ def run_doc(run_ws: Path, state, artifact_count, call_count):
         "goal": (state or {}).get("goal"),
         "phase": phase,
         "status": status,
-        "feasibility_verdict": (state or {}).get("gate0_verdict"),
+        "feasibility_verdict": _verdict_of(state),
         "gates": gates or None,
         "created_at": norm_ts((state or {}).get("created")),
         "updated_at": mtime_iso(state_p) if state_p.is_file() else None,

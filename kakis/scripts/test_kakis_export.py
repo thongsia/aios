@@ -237,3 +237,79 @@ def test_walk_workspace_pruning(tmp_path=None):
     finally:
         import shutil
         shutil.rmtree(d, ignore_errors=True)
+
+
+def test_run_doc_feasibility_verdict_key(tmp_path=None):
+    d = Path(tempfile.mkdtemp())
+    try:
+        run_ws = d / "run"
+        run_ws.mkdir()
+        # live state key is mirrored
+        doc = ke.run_doc(run_ws, {"run_id": "r1", "phase": "completed",
+                                  "feasibility_verdict": "GO"}, 0, 0)
+        assert doc["feasibility_verdict"] == "GO"
+        # legacy key still mirrored (older runs/fixtures)
+        doc2 = ke.run_doc(run_ws, {"run_id": "r2", "phase": "completed",
+                                   "gate0_verdict": "RISKY"}, 0, 0)
+        assert doc2["feasibility_verdict"] == "RISKY"
+        # live key wins when both present
+        doc3 = ke.run_doc(run_ws, {"run_id": "r3", "phase": "completed",
+                                   "feasibility_verdict": "GO",
+                                   "gate0_verdict": "NO-GO"}, 0, 0)
+        assert doc3["feasibility_verdict"] == "GO"
+        # neither key -> null
+        doc4 = ke.run_doc(run_ws, {"run_id": "r4", "phase": "completed"}, 0, 0)
+        assert doc4["feasibility_verdict"] is None
+        # reconstructed igor call carries the same dual-key read
+        (run_ws / "feasibility.md").write_text("=== FEASIBILITY: GO ===")
+        dory = d / "dory"
+        dory.mkdir()
+        calls = ke.reconstruct_calls(run_ws, dory, None, "r5",
+                                     {"goal": "g", "feasibility_verdict": "GO"})
+        igor = [c for c in calls if c["module"] == "igor"]
+        assert igor and igor[0]["result_summary"] == "verdict=GO"
+    finally:
+        import shutil
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_run_doc_gates_sources(tmp_path=None):
+    d = Path(tempfile.mkdtemp())
+    try:
+        # sentinels + gate_decided dict populate gate0/gate1/gate2
+        run_ws = d / "run"
+        run_ws.mkdir()
+        (run_ws / ".gate_decided_gate1").write_text(
+            "auto_proceed at 2026-12-22T11:20:15.896190+00:00\n")
+        (run_ws / ".gate_decided_gate2").write_text(
+            "auto_proceed at 2026-12-22T13:32:13.925819+00:00\n")
+        state = {"run_id": "r1", "phase": "execute",
+                 "gate_decided": {"gate0": "proceed-manual"}}
+        doc = ke.run_doc(run_ws, state, 0, 0)
+        g = doc["gates"]
+        assert g["gate0"]["decision"] == "proceed"
+        assert g["gate1"]["decision"] == "auto_proceed"
+        assert g["gate1"]["auto_proceeded"] is True
+        assert g["gate1"]["decided_at"] == "2026-12-22T11:20:15.896190+00:00"
+        assert g["gate2"]["decision"] == "auto_proceed"
+        assert g["gate2"]["decided_at"] == "2026-12-22T13:32:13.925819+00:00"
+        # no sentinels, no dict -> gate0 inference only
+        run_ws2 = d / "run2"
+        run_ws2.mkdir()
+        doc2 = ke.run_doc(run_ws2, {"run_id": "r2", "phase": "dory"}, 0, 0)
+        assert set(doc2["gates"] or {}) == {"gate0"}
+        # waiting gate reported as pending
+        run_ws3 = d / "run3"
+        run_ws3.mkdir()
+        doc3 = ke.run_doc(run_ws3, {"run_id": "r3", "phase": "gate1",
+                                    "gate": "gate1", "gate_waiting": True}, 0, 0)
+        assert doc3["gates"]["gate1"]["decision"] == "pending"
+        # corrupt sentinel -> ignored, no crash, no gate1 key
+        run_ws4 = d / "run4"
+        run_ws4.mkdir()
+        (run_ws4 / ".gate_decided_gate1").write_text("garbage")
+        doc4 = ke.run_doc(run_ws4, {"run_id": "r4", "phase": "bob"}, 0, 0)
+        assert "gate1" not in (doc4["gates"] or {})
+    finally:
+        import shutil
+        shutil.rmtree(d, ignore_errors=True)

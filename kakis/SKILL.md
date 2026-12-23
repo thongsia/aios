@@ -1,7 +1,7 @@
 ---
 name: Kakis
 description: "Research→Dory→Bob→execute orchestration with Telegram gates."
-version: 0.8.5
+version: 0.8.6
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
