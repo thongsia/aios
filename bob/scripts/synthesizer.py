@@ -33,11 +33,24 @@ EVAL_RETRY_DELAY = 5      # seconds to wait before retrying a failed evaluation
 EVAL_TIMEOUT_FRACTION = 0.5  # eval gets 50% of usable timeout (was 0.4 — too aggressive for slow models)
 AUG_TIMEOUT_FRACTION = 0.5   # augmentation gets the remaining 50%
 COMPACT_OVERVIEW_LIMIT = 200  # truncate overview in compact summaries
+STDOUT_TAIL_LIMIT = 300      # bytes of stdout carried in eval failure diagnostics
 
 
 # ---------------------------------------------------------------------------
 # JSON extraction helpers
 # ---------------------------------------------------------------------------
+
+def _stdout_tail(out) -> str:
+    """Diagnostic suffix carrying the tail of a failed subprocess's stdout.
+
+    hermes writes API/config errors to stdout, not stderr: the 2026-12-22
+    Bob run recorded 12 eval failures as 'hermes chat exit code 1 ... : '
+    with empty stderr, and the discarded stdout left the root cause
+    unrecoverable from the artifacts.
+    """
+    s = (out or "").strip()
+    return f" [stdout tail: {s[-STDOUT_TAIL_LIMIT:]}]" if s else ""
+
 
 def _strip_ansi(text: str) -> str:
     """Strip ANSI escape codes, carriage returns, and terminal control chars."""
@@ -318,7 +331,8 @@ def _evaluate_single_plan(harness: str, compact: str,
                 return _eval_fallback_single(
                     harness,
                     f"hermes chat exit code {proc.returncode} after "
-                    f"{attempt} attempts: {proc.stderr.strip()}")
+                    f"{attempt} attempts: {proc.stderr.strip()}"
+                    + _stdout_tail(proc.stdout))
 
             text = _extract_json(proc.stdout)
             if not text:
@@ -333,7 +347,8 @@ def _evaluate_single_plan(harness: str, compact: str,
                 return _eval_fallback_single(
                     harness,
                     f"JSON extraction failed after {attempt} attempts "
-                    f"(stdout: {len(proc.stdout)} bytes)")
+                    f"(stdout: {len(proc.stdout)} bytes)"
+                    + _stdout_tail(proc.stdout))
 
             data = json.loads(text)
             if not isinstance(data, dict):
