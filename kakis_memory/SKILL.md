@@ -1,7 +1,7 @@
 ---
 name: kakis_memory
 description: "Use when any agent needs past Kakis pipeline runs or plans."
-version: 1.2.2
+version: 1.2.3
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
