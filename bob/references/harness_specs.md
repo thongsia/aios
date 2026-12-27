@@ -64,10 +64,10 @@ Per-harness CLI flags, binary names, verified commands, and quirks.
 
 | Harness | `which` check | Version/help check | Available |
 |---------|--------------|-------------------|-----------|
-| opencode | `/home/hteo/.opencode/bin/opencode` | `1.17.15` | YES |
-| hermes | `/home/hteo/.local/bin/hermes` | confirmed | YES |
-| qwen | `/home/hteo/.local/bin/qwen` | `0.22.0` | YES |
-| dsh | `/home/hteo/.local/bin/dsh` | `0.1.1-rc.2` | YES |
+| opencode | `~/.opencode/bin/opencode` | `1.17.15` | YES |
+| hermes | `~/.local/bin/hermes` | confirmed | YES |
+| qwen | `~/.local/bin/qwen` | `0.22.0` | YES |
+| dsh | `~/.local/bin/dsh` | `0.1.1-rc.2` | YES |
 
 ## Notes
 
