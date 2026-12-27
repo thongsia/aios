@@ -313,3 +313,73 @@ def test_run_doc_gates_sources(tmp_path=None):
     finally:
         import shutil
         shutil.rmtree(d, ignore_errors=True)
+
+
+def test_run_doc_gate0_abort_inference(tmp_path=None):
+    """Aborted runs mirror gate0 as 'abort' unless they reached Dory+.
+
+    A run aborted by the user at Gate 0 (no Dory progression) was previously
+    mirrored as gate0.decision='proceed' because the phase-progression
+    inference treated any phase != research as 'gate0 passed'.
+    """
+    d = Path(tempfile.mkdtemp())
+    try:
+        # aborted at Gate 0, no Dory progression -> 'abort'
+        run_ws = d / "abort_g0"
+        run_ws.mkdir()
+        doc = ke.run_doc(run_ws, {"run_id": "a1", "phase": "aborted",
+                                  "gate": "gate0", "gate_waiting": False,
+                                  "abort_reason": "User replied '/kakis abort' at Gate 0"}, 0, 0)
+        assert doc["gates"]["gate0"]["decision"] == "abort"
+        # aborted during Dory (reached past Gate 0) -> 'proceed'
+        run_ws2 = d / "abort_dory"
+        run_ws2.mkdir()
+        doc2 = ke.run_doc(run_ws2, {"run_id": "a2", "phase": "aborted",
+                                    "gate": "gate0", "gate_waiting": False,
+                                    "dory_workspace": "/ws", "dory_iterations": 1,
+                                    "abort_reason": "user abort during Dory"}, 0, 0)
+        assert doc2["gates"]["gate0"]["decision"] == "proceed"
+        # still waiting at gate0 -> reported 'pending' (gate_waiting block)
+        run_ws3 = d / "wait_g0"
+        run_ws3.mkdir()
+        doc3 = ke.run_doc(run_ws3, {"run_id": "a3", "phase": "gate0",
+                                    "gate": "gate0", "gate_waiting": True}, 0, 0)
+        assert doc3["gates"]["gate0"]["decision"] == "pending"
+    finally:
+        import shutil
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_run_doc_gate_reply_verbatim_scope_and_decision(tmp_path=None):
+    """Live orchestrator records the gate0 steer in gate0_scope /
+    gate0_reply_verbatim, not the legacy gate0_user_note the exporter used
+    to read. The gate0 scope note must be recovered from those keys.
+
+    (gate1/gate2 carry no {gn}_decision key for a manual proceed, so their
+    structured decision stays null and the reply text lives in scope_note —
+    this test pins the scope-note recovery, not a decision parse.)
+    """
+    d = Path(tempfile.mkdtemp())
+    try:
+        run_ws = d / "verbatim"
+        run_ws.mkdir()
+        state = {"run_id": "v1", "phase": "completed", "gate": "gate2",
+                 "gate_waiting": False,
+                 "gate0_scope": "proceed, but add: log scan results to a new index",
+                 "gate0_reply_verbatim": "proceed, but add: log scan results to a new index",
+                 "gate1_scope": "proceed, but tighten the code-hash scope",
+                 "gate1_reply_verbatim": "proceed, but tighten the code-hash scope",
+                 "gate2_scope": "proceed, but with 2 corrections",
+                 "gate2_reply_verbatim": "proceed, but with 2 corrections"}
+        doc = ke.run_doc(run_ws, state, 0, 0)
+        g = doc["gates"]
+        # gate0 decision inferred from phase progression (completed run)
+        assert g["gate0"]["decision"] == "proceed"
+        # gate0 scope note recovered from gate0_scope (was null before fix)
+        assert g["gate0"]["scope_note"] == "proceed, but add: log scan results to a new index"
+        # gate1 scope note recovered from gate1_scope
+        assert g["gate1"]["scope_note"] == "proceed, but tighten the code-hash scope"
+        assert g["gate2"]["scope_note"] == "proceed, but with 2 corrections"
+    finally:
+        import shutil
+        shutil.rmtree(d, ignore_errors=True)

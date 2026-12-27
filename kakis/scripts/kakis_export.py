@@ -553,6 +553,19 @@ def _sentinel_gate_info(run_ws: Path, gn: str):
     return m.group(1), m.group(2)
 
 
+def _reached_past_gate0(state):
+    """True when state shows the run progressed beyond Gate 0 (into Dory+).
+
+    A run aborted at Gate 0 never reached Dory; dory_workspace /
+    dory_iterations / dory_failure_cause or any gate1/gate2/bob key are the
+    structural signals that Gate 0 was passed.
+    """
+    s = state or {}
+    if s.get("dory_workspace") or s.get("dory_iterations") or s.get("dory_failure_cause"):
+        return True
+    return any(k.startswith(("gate1", "gate2", "bob")) for k in s)
+
+
 def run_doc(run_ws: Path, state, artifact_count, call_count):
     run_id = (state or {}).get("run_id") or run_ws.name
     phase = (state or {}).get("phase", "unknown")
@@ -565,7 +578,9 @@ def run_doc(run_ws: Path, state, artifact_count, call_count):
     gate_decided = (state or {}).get("gate_decided")
     if not isinstance(gate_decided, dict):
         gate_decided = {}
-    for gn, note_key in (("gate0", "gate0_user_note"), ("gate1", "gate1_scope"), ("gate2", "gate2_scope")):
+    for gn, note_keys in (("gate0", ("gate0_user_note", "gate0_scope", "gate0_reply_verbatim")),
+                          ("gate1", ("gate1_scope", "gate1_reply_verbatim", "gate1_user_note")),
+                          ("gate2", ("gate2_scope", "gate2_reply_verbatim", "gate2_user_note"))):
         decision_raw = (state or {}).get(f"{gn}_decision")
         decided_at = None
         if decision_raw is None and gate_decided.get(gn):
@@ -579,14 +594,22 @@ def run_doc(run_ws: Path, state, artifact_count, call_count):
         if decision_raw is None and gn == "gate0":
             # gate0 has no _decision field; infer from phase progression
             if phase in ("gate0",) or (state or {}).get("gate_waiting") and (state or {}).get("gate") == "gate0":
-                decision_raw = None
+                decision_raw = None  # still waiting at gate0
+            elif phase == "aborted":
+                # aborted run: Gate 0 was passed only if the run reached
+                # Dory+; an abort at/before Gate 0 mirrors as 'abort'
+                decision_raw = "proceed" if _reached_past_gate0(state) else "abort"
             elif phase not in ("research",):
                 decision_raw = "proceed"
         decision, note = parse_gate_decision(decision_raw)
         if decision is None and (state or {}).get(gn + "_user_note"):
             note = (state or {}).get(gn + "_user_note")
-        if (state or {}).get(note_key) and not note:
-            note = (state or {}).get(note_key)
+        if not note:
+            for nk in note_keys:
+                v = (state or {}).get(nk)
+                if v:
+                    note = v
+                    break
         if decision or note:
             gates[gn] = {
                 "decision": decision,
