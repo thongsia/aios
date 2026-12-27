@@ -1,7 +1,7 @@
 ---
 name: Billy
 description: "Use to upload the most recent Kakis study to a new private GitHub repo."
-version: 1.4.0
+version: 1.4.1
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -139,7 +139,7 @@ Also confirm the file count the remote serves equals the staged count: local `gi
      "default_branch": "main",
      "commit": "<full SHA>",
      "files": <staged file count>,
-     "local_clone": "/home/hteo/workspace/<name>",
+     "local_clone": "~/workspace/<name>",
      "convention": "mirrors thongsia/coe-category-study: structured dirs (src/docs/tables/charts/data/verification/pipeline), curated .gitignore, self-contained README, caption-band charts",
      "excluded": "<what was excluded, e.g. record-level artifacts — SHA-256 in verification/file_inventory.txt>",
      "uploaded_at": "<ISO8601 UTC>"
