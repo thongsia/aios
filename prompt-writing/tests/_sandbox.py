@@ -30,7 +30,7 @@ sys.dont_write_bytecode = True
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 REAL_REPO = Path(os.environ.get(
-    "PW_TESTS_REPO", "/home/hteo/workspace/refs/aios")).resolve()
+    "PW_TESTS_REPO", os.path.expanduser("~/workspace/refs/aios"))).resolve()
 SCRIPTS_DIR = REAL_REPO / "prompt-writing" / "scripts"
 SKILL_MD_REL = "prompt-writing/SKILL.md"
 README_REL = "README.md"
