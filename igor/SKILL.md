@@ -1,7 +1,7 @@
 ---
 name: Igor
 description: "Use for feasibility research: go/risky/no-go verdict."
-version: 1.0.5
+version: 1.0.6
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -79,6 +79,14 @@ RESEARCH TASKS:
   data can be a hard blocker (NO-GO) or a soft one (RISKY).
 - Identify blockers, dependencies, and risks.
 
+SCOPE — FEASIBILITY ONLY: Judge only whether the work can be done in this
+  environment (access, tools, data sources, enumerability of the target).
+  If the goal separates feasibility from planning/build/design quality
+  (e.g. missing lockfile, floating pins, unpinned base, plan quality),
+  those concerns must NOT downgrade the verdict — label them explicitly as
+  planning/build concerns. A missing way to enumerate or reach the target
+  IS a feasibility blocker; a poor build setup is not.
+
 VERDICT — choose exactly one, with a one-paragraph rationale:
 - GO: no hard blockers; required tools/creds/env exist or are trivially obtainable;
   every external dependency is satisfiable in the current environment — including
@@ -118,7 +126,7 @@ Goal: <original goal>
 
 ### Step 2 — Verify the artifact
 
-Confirm `<workspace>/feasibility.md` exists and contains a `=== FEASIBILITY:` line with a valid verdict (GO / RISKY / NO-GO). If the verdict line is missing or malformed, read the report and extract the closest valid verdict. If none is determinable, mark the verdict `RISKY` and note the uncertainty in Rationale. Never fabricate a verdict.
+Confirm `<workspace>/feasibility.md` exists and contains a `=== FEASIBILITY:` line with a valid verdict (GO / RISKY / NO-GO). If the verdict line is missing or malformed, read the report and extract the closest valid verdict. If none is determinable, mark the verdict `RISKY` and note the uncertainty in Rationale. Never fabricate a verdict. Also sanity-check quoted counts: a total broken into components (e.g. "N distributions = X freeze entries plus pip") must have components that sum to the total, and each count must name the enumeration method that produced it — `pip freeze` and `importlib.metadata.distributions()` disagree by pip. Correct inconsistent arithmetic in place before delivery.
 
 ### Step 3 — Deliver
 
@@ -133,6 +141,7 @@ Confirm `<workspace>/feasibility.md` exists and contains a `=== FEASIBILITY:` li
 4. **Double Telegram in orchestrated mode.** When Kakis invokes Igor, Igor must NOT send its own notification — Kakis sends the gate. A double message confuses the user. Gate the delivery on the mode (Step 3).
 5. **Workspace collision.** Standalone uses `~/workspace/igor_<slug>_<timestamp>/`; orchestrated uses the orchestrator's run workspace. Never create a new workspace when an orchestrator already supplied one.
 6. **Local checks go beyond read-only.** The researcher may run read-only terminal checks to verify prerequisites (e.g., `which opencode`, `test -f ~/.hermes/.env`) but must not install, modify, or create anything except feasibility.md.
+7. **Planning/build defects counted as feasibility blockers.** A missing lockfile, floating pins, or unpinned base makes the build non-reproducible — it does not make the check/work undoneable. When the goal asks to decouple them, keep the verdict on enumerability/access/sources only and label the rest as planning/build concerns, or the gate asks the wrong question.
 
 ## Verification
 
