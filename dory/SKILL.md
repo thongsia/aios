@@ -1,7 +1,7 @@
 ---
 name: Dory
 description: "Use for iterative plan-review cycles until saturation."
-version: 1.2.0
+version: 1.2.1
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]
@@ -180,7 +180,7 @@ Mode: `saturation_mode` from the orchestrator's state (Kakis: `kakis_state.json.
        --task-folder ~/workspace/<TASK_FOLDER> --iteration N \
        [--run-workspace <RUN_WS>] [--mode <shadow|binding>]
    ```
-   Exit 0 = valid `saturation_N.json` written; exit 2 = Bailey unavailable → use the legacy inline check below for this iteration and append the reason to `<TASK_FOLDER>/bailey_fallback.log`. Bailey is best-effort: it must never block the loop.
+   Exit 0 = valid `saturation_N.json` written; exit 2 = Bailey unavailable → use the legacy inline check below for this iteration and append the reason to `<TASK_FOLDER>/bailey_fallback.log`. Bailey is best-effort: it must never block the loop. Run it with a long terminal window (`timeout=420` or background): the metrics prepass plus judge routinely exceeds the default 180s foreground cap, and a killed run writes no `saturation_N.json` — re-run rather than treating the timeout as a Bailey failure.
 2. **binding**: Bailey's `continue` is binding; `saturate` is accepted only via the wrapper's contract validation (thin/orphan/volatile empty, negative cases passed, criteria declared, quote evidence). The orchestrator may only override toward continue (log it). `suggest_self_improve` is advisory — never auto-trigger the Self-Improvement Loop below N=10; surface it verbatim (Kakis surfaces it at Gate 1).
 3. **shadow**: the legacy inline rules below decide; Bailey's verdict stands as calibration data.
 4. **Theoretical sampling (both modes):** when the latest `saturation_N.json` carries a `sampling_directive`, the Step 2 dispatch for iteration N+1 MUST include a `SATURATION PROBE` block carrying at least one named probe, appended to the reviewer context:
@@ -204,7 +204,7 @@ Mode: `saturation_mode` from the orchestrator's state (Kakis: `kakis_state.json.
 
 #### Step 4 — Decide
 
-- **Not saturated**: set `current_prompt` to the new prompt, increment N, repeat from Step 1
+- **Not saturated**: set `current_prompt` to the body of `prompt_N.txt` below its `=== IMPROVED PROMPT (Iteration N) ===` header — the header is file envelope, not prompt text; the subplanner pastes that body verbatim and the reviewer gets the same body as ORIGINAL PROMPT — increment N, repeat from Step 1
 - **Saturated**: go to Final Output
 - **N >= 10 (limit reached)**: go to Self-Improvement Loop
 - **binding mode**: Bailey's decision supplies "saturated / not saturated"; the N >= 10 backstop is independent of Bailey.
@@ -356,7 +356,9 @@ MEDIA:~/workspace/<TASK_FOLDER>/final_prompt.md"
 
 5. **Token cost.** Each iteration spawns two subagents carrying the full prompt. For simple tasks, 3-4 iterations is enough. For complex tasks, the severity gates (iter 3) and final review mode (iter 5) naturally drive convergence.
 
-6. **Subplanner leaks from the task folder.** A fresh context does not isolate the subagent from disk: prior `plan_*`/`review_*`/`prompt_*` files sit in the task folder, and a planner will read them (and may even paste the PLAN FORMAT template into its own output). Both leaks break the loop's core guarantee — a plan produced from peeked artifacts passes review while the prompt is still insufficient, so the saturation signal lies. The subplanner context (step 1) carries the isolation + anti-echo lines to prevent both; if you see either symptom in `plan_N.txt`, re-dispatch that iteration and treat the affected review's "all fixed" verdicts as suspect until the clean plan reproduces them.
+6. **Reviewer meta-tightens gates instead of finding behaviour gaps.** Successive iterations add audit/evidence-form requirements for the same dimensions ("value plus evidence reference", wider audit scope) with no new behaviour — convergence pressure, not new scope. From N >= 5 final-review mode decides; when the reviewer reports "No new issues — spec is complete" that saturates under legacy rule (c) even if shadow-mode Bailey still says continue, and re-probing the same gate adds no signal.
+
+7. **Subplanner leaks from the task folder.** A fresh context does not isolate the subagent from disk: prior `plan_*`/`review_*`/`prompt_*` files sit in the task folder, and a planner will read them (and may even paste the PLAN FORMAT template into its own output). Both leaks break the loop's core guarantee — a plan produced from peeked artifacts passes review while the prompt is still insufficient, so the saturation signal lies. The subplanner context (step 1) carries the isolation + anti-echo lines to prevent both; if you see either symptom in `plan_N.txt`, re-dispatch that iteration and treat the affected review's "all fixed" verdicts as suspect until the clean plan reproduces them.
 
 ## Verification Checklist
 
