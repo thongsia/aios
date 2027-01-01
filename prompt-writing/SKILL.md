@@ -1,7 +1,7 @@
 ---
 name: prompt-writing
 description: "Write production-grade prompts from evidence-stamped universal rules; a living skill that captures session lessons and hones itself through a capture-queue-drain learning loop."
-version: 2.0.1
+version: 2.0.2
 author: Hermes Agent
 license: MIT
 platforms: [linux, macos]

@@ -106,7 +106,7 @@ autonomous apply): `canonical-foreign-dirty`, `canonical-divergence`.
 
 ## Report-on-idle
 
-- The nightly (`prompt-writing-nightly`, felix cron — scheduled away from the
+- The weekly job (`prompt-writing-weekly`, felix cron — weekly cadence, scheduled away from the
   01:00 kakis nightly; the hour binding lives in the cron job entry) writes a
   report **every fire, including idle ones**: last drain vs schedule,
   captured/drained/promoted/revised/pending/rejected/cap-escalated counts,

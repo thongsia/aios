@@ -23,8 +23,8 @@ the agent picks them up.
 | Skill | Version | What it does |
 |---|---|---|
 | [`Billy`](billy/) | 1.4.1 | Study publisher: uploads the most recent completed Kakis run to a new private GitHub repo, following common sense conventions, e.g. common structure, layman lingo, labelled tables and figures etc. |
-| [`kakis_memory`](kakis_memory/) | 1.2.5 | Access protocol for the OpenSearch mirror — how any other agent discovers and queries Kakis history and the nightly self-improvement notes |
-| [`prompt-writing`](prompt-writing/) | 2.0.1 | Production-grade prompt writing from evidence-stamped universal rules; a living skill — session lessons are captured to a queue and a nightly sweep/drain loop hones the references behind owner gates. Used to write an improved prompt to Dory for her next iteration. |
+| [`kakis_memory`](kakis_memory/) | 1.2.6 | Access protocol for the OpenSearch mirror — how any other agent discovers and queries Kakis history and the nightly self-improvement notes |
+| [`prompt-writing`](prompt-writing/) | 2.0.2 | Production-grade prompt writing from evidence-stamped universal rules; a living skill — session lessons are captured to a queue and a weekly sweep/drain loop hones the references behind owner gates. Used to write an improved prompt to Dory for her next iteration. |
 | [`aios-repo-maintenance`](aios-repo-maintenance/) | 0.3.5 | Maintains the skillset itself: apply fixes and keep the repo, live install, and published kakis_meta docs in sync. Every canonical git write is a call to the shared canonical-git helper (lock `aios-canonical-git` acquired internally). |
 
 ## The Kakis pipeline
@@ -116,7 +116,7 @@ convention is the guardrail).
 ## Prompt-writing learning loop
 
 `prompt-writing` is self-honing: real sessions capture lessons into a
-committed queue; the felix nightly (`prompt-writing-nightly`) re-reads
+committed queue; the felix weekly job (`prompt-writing-weekly`) re-reads
 allow-listed sources behind watermarks, drains the queue, applies what
 the autonomy tiers allow, escalates owner-tier items to the Telegram
 gate, and commits a fire report **every run, including idle ones**
@@ -130,7 +130,7 @@ an optional phase-2 behind a single named writer.
 |---|---|
 | `capture_lesson.py` | Queue a session lesson or web-sweep candidate as a content+status pair (evidence-stamped; every queue write goes through the shared helper) |
 | `sweep_sources.py` | Bidirectional watermark-windowed re-read of the allow-list: queues new candidates and revision candidates (restamp / demote-to-annex / retire-proposal); `status` reports per-source last-sweep |
-| `drain_queue.py` | Nightly drain: re-admits every non-terminal entry, autonomously applies reference/annex-tier work, emits owner-gate escalations, always writes the fire report (report-on-idle); plus `judge` / `flip` / `unblock` / `report` / `escalations` |
+| `drain_queue.py` | Weekly drain: re-admits every non-terminal entry, autonomously applies reference/annex-tier work, emits owner-gate escalations, always writes the fire report (report-on-idle); plus `judge` / `flip` / `unblock` / `report` / `escalations` |
 | `check_skill.py` | Gate checker + health reporter: `full` / `queue-only` / `ship` / `report` modes (blocking content-integrity class + report/escalate health class) |
 | `canonical_git.py` | Shared canonical-git helper: named lock `aios-canonical-git`, write-set discipline, in-lock commit/push with bounded retry — every canonical write goes through it |
 
@@ -166,7 +166,7 @@ aios/
     │                     canonical_git.py (shared git writer)
     ├── queue/            capture queue: content+status pairs
     │                     (captures/, status/)
-    ├── reports/          committed nightly fire reports
+    ├── reports/          committed fire reports
     │                     (report-on-idle)
     └── tests/            unittest suite for the learning loop
 ```
